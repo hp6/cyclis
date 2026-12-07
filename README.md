@@ -28,10 +28,6 @@ See [Design decisions](docs/design-decisions.md) for details.
 
 You can also use a mouse. The left and right thirds of the screen move the piece. The center third turns it (top half) or drops it (bottom half).
 
-## Design
-
-The reasons for the design of the game are in [docs/design-decisions.md](docs/design-decisions.md). Examples are the space of the ring, the controls, the difficulty curve, the music and the sound.
-
 ## Parts of the game
 
 **Title screen.** The title screen shows a landscape around the ring and a demo game inside the ring. The code draws the landscape (`RingLandscape.cs`). The demo player is `DemoPlayer.cs`.
