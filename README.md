@@ -2,7 +2,7 @@
 
 Cyclis is Tetris on a cycle. The pieces fall from the center to the wall. When a ring is full, the game removes it. When the stack touches the center, the game stops.
 
-The reasons for the design of the game are in [Design decisions](docs/design-decisions.md).
+See [Design decisions](docs/design-decisions.md) for details.
 
 
 
