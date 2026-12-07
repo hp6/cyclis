@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Cyclis.Core\Cyclis.Core.csproj" />
+    <Compile Include="..\Cyclis.Game\**\*.cs" LinkBase="Game" />
+    <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.6.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\music\game\music.levels" LogicalName="music.levels" />
+    <EmbeddedResource Include="..\..\sounds\brick\*.wav" LogicalName="brick.%(Filename).wav" />
+    <EmbeddedResource Include="..\..\sounds\clear\*.wav" LogicalName="clear.%(Filename).wav" />
+    <EmbeddedResource Include="..\..\fonts\days-one.font" LogicalName="letters.font" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="NVorbis" Version="0.10.4" />
+    <Content Include="..\..\music\game\music.ogg" Link="music.ogg" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

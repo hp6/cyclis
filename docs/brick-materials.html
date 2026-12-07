@@ -1,0 +1,252 @@
+<title>Cyclis Brick Materials</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&amp;family=Inter:wght@400;500;600&amp;display=swap">
+<style>
+/* Layout: the real board leads on the left; a wall of close-ups on the right picks the material.
+   Single dark look on purpose: these are the game's own colors. */
+:root { --ground: #0e1220; --panel: #161c30; --line: #465478; --text: #dfe6f5; --quiet: #94a3c8; --accent: #4dd0e1;
+  --display: "Silkscreen", ui-monospace, monospace; --body: "Inter", system-ui, sans-serif; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { background: var(--ground); color: var(--text); font: 400 15px/1.5 var(--body); }
+.page { max-width: 1240px; margin-inline: auto; padding-block: 24px 48px; display: grid; gap: 20px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, p { margin: 0; }
+h1 { font: 400 26px/1.2 var(--display); text-wrap: balance; }
+h2 { font: 400 19px/1.3 var(--display); }
+.quiet { color: var(--quiet); max-width: 65ch; }
+.main { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+.show { display: grid; gap: 14px; min-width: 0; position: sticky; top: env(safe-area-inset-top, 0px); }
+.show > canvas { width: 100%; aspect-ratio: 1; display: block; }
+.head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
+.head > div { min-width: 0; flex: 1 1 260px; }
+button { font: 600 14px/1 var(--body); color: var(--text); background: var(--ground); border: 1px solid var(--line); padding: 12px 14px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pick[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--ground); }
+.wall { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.wall h2 { grid-column: 1 / -1; padding-top: 6px; }
+.wall button { padding: 0; display: grid; text-align: left; overflow: hidden; }
+.wall canvas { width: 100%; aspect-ratio: 2 / 1; display: block; }
+.wall b { font: 400 14px/1.2 var(--display); padding: 10px; }
+.wall button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.status { min-height: 1.5em; font-weight: 600; }
+@media (max-width: 820px) { .main { grid-template-columns: minmax(0, 1fr); } .show { position: static; } }
+</style>
+<div class="page">
+  <h1>Cyclis brick materials</h1>
+  <p class="quiet">Pick a material to see it on the board. Bricks are lit from the hub, so they stand upright at the bottom. S0 is how the game looks now. Left and right arrow keys step through them.</p>
+  <div class="main">
+    <section class="show" aria-label="Board preview">
+      <canvas id="board"></canvas>
+      <div class="head"><div><h2 id="name"></h2><p class="quiet" id="text"></p></div><button type="button" class="pick" id="pick" aria-pressed="false">Choose this one</button></div>
+      <p class="status" id="status" aria-live="polite"></p>
+    </section>
+    <section class="wall" id="wall" aria-label="Materials"></section>
+  </div>
+</div>
+<script>
+const COLORS = ["#4dd0e1","#ffd54f","#ba68c8","#81c784","#e55f5f","#ff9843","#5c85f0"];
+const SHAPES = [["####"],["##","##"],["###",".#."],["##.",".##"],[".##","##."],["###","#.."],["###","..#"]];
+const SCORE = [0,100,300,500,800], TAU = Math.PI * 2;
+const make = k => { const c = []; SHAPES[k].forEach((r, y) => [...r].forEach((v, x) => v === "#" && c.push([x, y]))); return piece(k, c); };
+const piece = (k, c) => ({ k, c, w: 1 + Math.max(...c.map(p => p[0])), h: 1 + Math.max(...c.map(p => p[1])) });
+const turn = p => piece(p.k, p.c.map(([x, y]) => [p.h - 1 - y, x]));
+const hubOf = (s, r) => Math.exp(-r * TAU / s);
+
+class World {
+  constructor(slots, rings, random = Math.random) {
+    Object.assign(this, { slots, rings, random, cells: Array.from({ length: rings }, () => new Array(slots).fill(0)), bag: [], score: 0, cleared: 0, clearing: [], timer: 0, slot: 0, cur: null });
+    this.next = this.draw(); this.spawn();
+  }
+  get level() { return 1 + Math.floor(this.cleared / 4); }
+  get speed() { return this.rings / 13 * Math.min(12, 2 + (this.level - 1) * 0.6); }
+  wrap(s) { return ((s % this.slots) + this.slots) % this.slots; }
+  draw() {
+    if (!this.bag.length) { this.bag = [0,1,2,3,4,5,6]; for (let i = 6; i > 0; i--) { const j = Math.floor(this.random() * (i + 1)); [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]]; } }
+    return make(this.bag.shift());
+  }
+  hits(p, s, r) { return p.c.some(([x, y]) => r + y < 0 || (r + y < this.rings && this.cells[r + y][this.wrap(s + x)])); }
+  land(p, s, r) { while (!this.hits(p, s, r - 1)) r--; return r; }
+  spawn() {
+    const p = this.next;
+    if (this.cur) this.slot = this.wrap(this.slot + Math.trunc((this.cur.w - p.w) / 2));
+    this.cur = p; this.next = this.draw(); this.ring = this.rings - p.h; this.fall = this.lock = this.resets = 0;
+    this.phase = this.hits(p, this.slot, this.ring) ? "over" : "falling";
+  }
+  place(p, s) {
+    if (this.hits(p, s, this.ring)) return false;
+    this.cur = p; this.slot = this.wrap(s);
+    if (this.resets < 15) { if (this.lock > 0) this.resets++; this.lock = 0; }
+    return true;
+  }
+  settle() {
+    let fits = true;
+    for (const [x, y] of this.cur.c) { const r = this.ring + y; if (r >= this.rings) fits = false; else this.cells[r][this.wrap(this.slot + x)] = this.cur.k + 1; }
+    if (!fits) { this.phase = "over"; return; }
+    this.score += 10;
+    this.clearing = this.cells.map((row, i) => row.every(Boolean) ? i : -1).filter(i => i >= 0);
+    if (!this.clearing.length) return this.spawn();
+    this.score += SCORE[this.clearing.length] * this.level;
+    this.cleared += this.clearing.length; this.timer = 0.35; this.phase = "clearing";
+  }
+  finishClear() {
+    this.cells = this.cells.filter((_, i) => !this.clearing.includes(i));
+    while (this.cells.length < this.rings) this.cells.push(new Array(this.slots).fill(0));
+    this.clearing = []; this.spawn();
+  }
+  get screenUp() { return Math.cos((this.slot + this.cur.w / 2) / this.slots * TAU); }
+  update(dt, { move = 0, rotate = false, soft = false, drop = false }) {
+    if (this.phase === "clearing") { this.timer -= dt; if (this.timer <= 0) this.finishClear(); return; }
+    if (this.phase !== "falling") return;
+    for (let i = Math.abs(move); i > 0; i--) if (!this.place(this.cur, this.slot + Math.sign(move))) break;
+    if (rotate) { const t = turn(this.cur), s = this.slot + Math.trunc((this.cur.w - t.w) / 2); for (const d of [0, 1, -1, 2, -2]) if (this.place(t, s + d)) break; }
+    if (drop) { this.ring = this.land(this.cur, this.slot, this.ring); return this.settle(); }
+    this.fall += dt * (soft ? Math.max(18 * this.rings / 13, this.speed) : this.speed);
+    const grounded = () => this.hits(this.cur, this.slot, this.ring - 1);
+    while (this.fall >= 1 && !grounded()) { this.fall--; this.ring--; this.lock = 0; }
+    if (!grounded()) return;
+    this.fall = 0; this.lock += dt;
+    if (this.lock >= 0.5) this.settle();
+  }
+}
+// A part-filled board for the still pictures, placed by a simple greedy player.
+function sample(slots, rings) {
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const w = new World(slots, rings, rnd);
+  for (let n = Math.round(slots * 0.42); n > 0 && w.phase === "falling"; n--) {
+    let best = [1e9];
+    for (let t = 0, p = w.cur; t < 4; t++, p = turn(p)) for (let s = 0; s < slots; s++) {
+      const r = w.land(p, s, rings); let cost = rnd();
+      for (const [x, y] of p.c) { cost += r + y; if (r + y >= rings) { cost += 1e6; continue; } for (let q = r + y - 1; q >= 0 && !w.cells[q][w.wrap(s + x)] && !p.c.some(o => o[0] === x && o[1] + r === q); q--) cost += 5; }
+      if (cost < best[0]) best = [cost, p, s];
+    }
+    w.cur = best[1]; w.slot = best[2]; w.ring = w.land(w.cur, w.slot, rings); w.settle();
+    if (w.phase === "clearing") w.finishClear();
+  }
+  return w;
+}
+
+
+const $ = id => document.getElementById(id);
+// Ring gradients: u goes around the circle and v from hub (0) to wall (1) inside a brick;
+// depth goes from hub (0) to wall (1) over the whole board.
+const lighter = (c, k) => c.map(x => 255 - (255 - x) * (1 - k)), darker = (c, k) => c.map(x => x * k);
+const blend = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
+function inner(c, base, u, v, strength) { // the thin line inside the brick, curved like the ring
+  const e = Math.min(u, 1 - u, v, 1 - v), line = Math.exp(-(((e - 0.07) / 0.018) ** 2));
+  return blend(c, lighter(base, 0.6), strength * line);
+}
+const RING = {
+  hub: (base, u, v) => inner(blend(lighter(base, 0.25), darker(base, 0.66), v ** 1.2), base, u, v, 0.55 * (1.1 - 0.6 * v)),
+  around: (base, u, v) => inner(blend(lighter(base, 0.25), darker(base, 0.66), u ** 1.2), base, u, v, 0.55 * (1.1 - 0.6 * u)),
+  board: (base, u, v, depth) => inner(blend(lighter(base, 0.30), darker(base, 0.80), depth), base, u, v, 0.4),
+};
+const GROUPS = [
+  ["Gradient on the ring", [["ring:hub", "Hub to wall", "Every brick fades from light at the hub side to dark at the wall side.", "G1"],
+    ["ring:around", "Around the circle", "Every brick fades clockwise along its arc, like a pinwheel.", "G2"],
+    ["ring:board", "Whole board", "One gradient over the whole board: light at the hub, dark at the wall.", "G3"],
+    ["std-gradient", "Earlier gradient", "S2 as you saw it, for comparison.", "S2"]]],
+  ["Standard", [["", "Current look", "Plain color, how the game looks now.", "S0"], ["std-bevel", "Bevel", "Flat color with a light top and a dark bottom edge.", "S1"], ["std-round", "Rounded keys", "Rounded corners with a darker lip, like keyboard keys.", "S3"],
+    ["std-framed", "Framed", "Dark frame and a light center square.", "S4"], ["std-facets", "Facets", "Cut like a flat gem, with four sloped sides.", "S5"]]],
+  ["Wood", [["wood", "Painted wood", "The wood you saw before.", "W0"], ["wood-stained", "Stained wood", "Oiled boards with clear grain and a few knots.", "W1"],
+    ["wood-toy", "Toy blocks", "Smooth painted blocks with worn edges. The brightest wood.", "W2"], ["wood-planks", "Planks", "Three nailed planks in every brick.", "W3"],
+    ["wood-end", "Cut logs", "Year rings and drying cracks.", "W4"], ["wood-carved", "Carved wood", "A folk rosette inside a carved frame.", "W5"]]],
+  ["Other materials", [["clay", "Fired clay", "Small rough bricks with mortar between them.", "1"], ["ceramic", "Glazed tile", "Glossy ceramic with soft edges.", "2"],
+    ["marble", "Marble", "Polished stone with light veins.", "3"], ["metal", "Riveted metal", "Brushed plates with four rivets.", "5"],
+    ["glass", "Stained glass", "See-through panes with bright edges.", "6"], ["ice", "Cracked ice", "Cold facets with white cracks.", "7"],
+    ["candy", "Candy", "Round, glossy and sweet.", "8"], ["enamel", "Enamel badge", "Soviet pin: gold rim, gold star, colored enamel.", "9"],
+    ["lacquer", "Painted lacquer", "Black lacquer with flowers, after Russian folk painting.", "10"], ["panel", "Panel block", "Concrete flats with lit windows, like the title screen.", "11"],
+    ["neon", "Neon", "Dark tiles with glowing tubes.", "12"], ["pixel", "8-bit pixels", "Chunky classic console bricks.", "13"]]]];
+const MATERIALS = GROUPS.flatMap(g => g[1]);
+const SLOTS = 48, RINGS = 12, TILE = 64, LEVELS = [64, 32, 16, 8];
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const world = sample(SLOTS, RINGS);
+// The piece in play hangs over an open spot, with its ghost below.
+world.cur = make(5); world.slot = 2; world.ring = 6;
+const ghost = world.land(world.cur, world.slot, world.ring);
+const grid = Array.from({ length: RINGS }, (_, r) => world.cells[r].map((v, s) => ({ k: v - 1, a: 1, v: (s * 7 + r * 13) % 4 })));
+for (const [x, y] of world.cur.c) {
+  if (ghost + y < world.ring) grid[ghost + y][world.wrap(world.slot + x)] = { k: world.cur.k, a: 0.35, v: 0 };
+  grid[world.ring + y][world.wrap(world.slot + x)] = { k: world.cur.k, a: 1, v: (x + 2 * y) % 4 };
+}
+const cells = grid;
+const textures = {};
+function load(name) {
+  if (!name) return Promise.resolve(null);
+  if (name.startsWith("ring:")) return Promise.resolve(RING[name.slice(5)]);
+  return textures[name] = textures[name] || new Promise((ok, bad) => {
+    const img = new Image(); img.onerror = () => { delete textures[name]; bad(new Error(name)); };
+    img.onload = () => { // one premultiplied copy for each detail level
+      ok(LEVELS.map(size => {
+        const c = document.createElement("canvas"); c.width = size * 7; c.height = size * 4; const g = c.getContext("2d", { willReadFrequently: true });
+        g.imageSmoothingQuality = "high"; g.drawImage(img, 0, 0, TILE * 7, TILE * 4, 0, 0, c.width, c.height);
+        return { size, width: c.width, data: g.getImageData(0, 0, c.width, c.height).data };
+      }));
+    };
+    img.src = "textures/" + name + ".png";
+  });
+}
+const FLAT = COLORS.map(rgb), EMPTY = rgb("#1a2136"), GROUND = rgb("#0e1220"), RIM = rgb("#465478");
+// Draws the log-polar board pixel by pixel. (cx, cy) is the hub and R the wall radius, in pixels.
+function render(canvas, levels, cx, cy, R, ss) {
+  const w = canvas.width, h = canvas.height, g = canvas.getContext("2d"), out = g.createImageData(w, h), step = TAU / SLOTS, n = ss * ss;
+  for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
+    let r = 0, gg = 0, b = 0;
+    for (let k = 0; k < n; k++) {
+      const x = px + (k % ss + 0.5) / ss - cx, y = py + (Math.floor(k / ss) + 0.5) / ss - cy, rad = Math.hypot(x, y);
+      let c = GROUND;
+      if (rad > R) { if (rad < R * 1.016) c = RIM; }
+      else {
+        const ring = -Math.log(rad / R) / step, ri = Math.floor(ring);
+        if (ri < RINGS) {
+          let slot = (Math.atan2(y, x) + Math.PI / 2) / step; slot = (slot + SLOTS) % SLOTS;
+          const si = Math.floor(slot), u = slot - si, v = 1 - (ring - ri), size = rad * step, gap = Math.min(0.8 / size, 0.06);
+          if (u > gap && u < 1 - gap && v > gap && v < 1 - gap) {
+            c = EMPTY; const cell = cells[ri][si];
+            if (cell.k >= 0) {
+              let tr, tg, tb, ta;
+              if (typeof levels === "function") { ta = 1; [tr, tg, tb] = levels(FLAT[cell.k], (u - gap) / (1 - 2 * gap), (v - gap) / (1 - 2 * gap), 1 - ring / RINGS); }
+              else if (!levels) { [tr, tg, tb] = FLAT[cell.k]; ta = 1; }
+              else {
+                let L = 0; while (L < LEVELS.length - 1 && LEVELS[L + 1] >= size * 0.9) L++;
+                const t = levels[L], tx = cell.k * t.size + Math.min(t.size - 1, Math.floor((u - gap) / (1 - 2 * gap) * t.size)), ty = cell.v * t.size + Math.min(t.size - 1, Math.floor((v - gap) / (1 - 2 * gap) * t.size));
+                const o = (ty * t.width + tx) * 4; tr = t.data[o]; tg = t.data[o + 1]; tb = t.data[o + 2]; ta = t.data[o + 3] / 255;
+              }
+              ta *= cell.a; c = [c[0] + (tr - c[0]) * ta, c[1] + (tg - c[1]) * ta, c[2] + (tb - c[2]) * ta];
+            }
+          }
+        }
+      }
+      r += c[0]; gg += c[1]; b += c[2];
+    }
+    const o = (py * w + px) * 4; out.data[o] = r / n; out.data[o + 1] = gg / n; out.data[o + 2] = b / n; out.data[o + 3] = 255;
+  }
+  g.putImageData(out, 0, 0);
+}
+let current = 0, chosen = -1;
+async function show(i) {
+  current = i; const [file, name, text, code] = MATERIALS[i];
+  $("name").textContent = code + ". " + name; $("text").textContent = text;
+  document.querySelectorAll(".wall button").forEach((b, k) => b.setAttribute("aria-pressed", k === i));
+  $("pick").setAttribute("aria-pressed", chosen === i); $("pick").textContent = chosen === i ? "Chosen" : "Choose this one"; $("pick").hidden = false;
+  try {
+    const t = await load(file); if (current !== i) return;
+    const c = $("board"), d = Math.min(1.5, window.devicePixelRatio || 1), size = Math.round(Math.min(720, c.clientWidth) * d);
+    if (c.width !== size) { c.width = size; c.height = size; }
+    render(c, t, size / 2, size / 2, size * 0.485, 2);
+  } catch (e) { $("status").textContent = "Could not load " + name + ". Select it again to retry."; }
+}
+let index = 0;
+GROUPS.forEach(([title, items]) => {
+  const h = document.createElement("h2"); h.textContent = title; $("wall").append(h);
+  items.forEach(([file, name, , code]) => {
+    const i = index++, b = document.createElement("button"); b.type = "button"; b.setAttribute("aria-pressed", "false");
+    b.innerHTML = "<canvas width=\"360\" height=\"180\"></canvas><b>" + code + ". " + name + "</b>"; b.addEventListener("click", () => show(i)); $("wall").append(b);
+    load(file).then(t => render(b.querySelector("canvas"), t, 180, -260, 430, 2)).catch(() => {});
+  });
+});
+$("pick").addEventListener("click", () => { chosen = current; $("status").textContent = "You chose " + MATERIALS[current][3] + ", " + MATERIALS[current][1] + ". Tell Claude the code to put it in the game."; show(current); });
+addEventListener("keydown", e => { if (e.key === "ArrowRight") show((current + 1) % MATERIALS.length); else if (e.key === "ArrowLeft") show((current + MATERIALS.length - 1) % MATERIALS.length); });
+let resizing = 0; addEventListener("resize", () => { clearTimeout(resizing); resizing = setTimeout(() => show(current), 150); });
+show(current);
+</script>

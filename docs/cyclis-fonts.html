@@ -1,0 +1,320 @@
+<title>Cyclis fonts</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Stalinist+One&family=Russo+One&family=Press+Start+2P&family=Tiny5&family=Rubik+Mono+One&family=Days+One&family=Oswald:wght@600&family=Ruslan+Display&family=PT+Sans+Narrow:wght@700&family=Unbounded:wght@800&family=Underdog&family=PT+Sans:wght@400;700&display=swap">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0d1120;
+    --panel: #151b30;
+    --panel-2: #1c2440;
+    --line: #2c3658;
+    --fg: #dfe6f5;
+    --quiet: #8b97bd;
+    --red: #e5383b;
+    --gold: #f2c14e;
+    --gold-ink: #241c08;
+  }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font: 16px/1.5 "PT Sans", "Segoe UI", system-ui, sans-serif;
+  }
+  .page {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding-block: 28px 56px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    display: grid;
+    gap: 22px;
+  }
+  h1 { margin: 0; font: 400 clamp(26px, 4vw, 36px)/1.1 "Russo One", "PT Sans", sans-serif; color: var(--red); letter-spacing: .02em; text-wrap: balance; }
+  h2 { margin: 0; font-size: 17px; line-height: 1.25; text-wrap: balance; }
+  p { margin: 0; }
+  .quiet { color: var(--quiet); }
+  .lede { display: grid; gap: 6px; max-width: 68ch; }
+  .controls { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; }
+  .group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .group > span { color: var(--quiet); font-size: 13px; text-transform: uppercase; letter-spacing: .08em; margin-right: 4px; }
+  button {
+    font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--line);
+    border-radius: 6px; padding: 7px 13px; cursor: pointer; min-height: 40px;
+  }
+  button:hover { border-color: var(--quiet); }
+  button[aria-pressed="true"] { background: var(--gold); color: var(--gold-ink); border-color: var(--gold); font-weight: 700; }
+  button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .stage { display: grid; gap: 10px; }
+  canvas { width: 100%; max-width: 100%; aspect-ratio: 9 / 7; height: auto; display: block; border-radius: 8px; border: 1px solid var(--line); background: #0b0e1a; }
+  #status { font-weight: 700; }
+  .note { font-size: 14px; }
+  .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 12px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px 16px;
+    display: grid; gap: 10px; min-width: 0; cursor: pointer; text-align: left;
+  }
+  .card[aria-pressed="true"] { border-color: var(--gold); background: var(--panel-2); color: var(--fg); font-weight: 400; box-shadow: 0 0 0 1px var(--gold) inset; }
+  .card .head { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; }
+  .card .faces { font-size: 13px; color: var(--quiet); text-align: right; }
+  .sample-title { font-size: 34px; line-height: 1.15; color: var(--red); white-space: nowrap; overflow: hidden; text-overflow: clip; }
+  .sample-ui { font-size: 15px; line-height: 1.4; color: var(--fg); white-space: nowrap; overflow: hidden; }
+  .sample-ui b { font-weight: inherit; color: var(--quiet); margin-right: .5em; }
+  .card p { font-size: 14px; color: var(--quiet); }
+  .pixel { image-rendering: pixelated; }
+  footer { font-size: 14px; display: grid; gap: 6px; max-width: 72ch; }
+</style>
+
+<div class="page">
+  <div class="lede">
+    <h1>Cyclis fonts</h1>
+    <p class="quiet">Ten Soviet-looking typefaces with Cyrillic letters, drawn on the real title and game screens where the game puts its text, at the same sizes.</p>
+    <p class="quiet">"Letters" switches between the English words, English with Cyrillic look-alike letters (Я for R, И for N, Д for A, Ш for W, Ц for U), and the whole game in Russian.</p>
+  </div>
+
+  <div class="controls">
+    <div class="group" role="group" aria-label="Screen"><span>Screen</span>
+      <button type="button" data-screen="title" aria-pressed="true">Title</button>
+      <button type="button" data-screen="game" aria-pressed="false">Game</button>
+    </div>
+    <div class="group" role="group" aria-label="Letters"><span>Letters</span>
+      <button type="button" data-mode="latin" aria-pressed="false">English</button>
+      <button type="button" data-mode="faux" aria-pressed="true">Cyrillic look</button>
+      <button type="button" data-mode="russian" aria-pressed="false">Russian</button>
+    </div>
+  </div>
+
+  <div class="stage">
+    <canvas id="screen" width="1800" height="1400" aria-label="The game screen with the chosen font"></canvas>
+    <p id="status" aria-live="polite"></p>
+    <p class="note quiet" id="modeNote"></p>
+  </div>
+
+  <div class="list" id="list"></div>
+
+  <footer class="quiet">
+    <p>All ten are free fonts (SIL Open Font License) with Latin and Cyrillic letters, so they can be shipped inside the game.</p>
+    <p>The game draws without a content pipeline, so the chosen font would be turned into a picture of its letters by a small tool and drawn from that. Options 3 and 4 are drawn on a pixel grid, so they could instead replace the current pixel letters directly.</p>
+  </footer>
+</div>
+
+<script>
+(() => {
+  const OPTIONS = [
+    { name: "Now", title: null, ui: null, text: "The current 3×5 pixel letters, for comparison. They have no Cyrillic letters." },
+    { name: "Poster", title: ["Stalinist One", 400], ui: ["Russo One", 400], text: "Heavy constructivist poster capitals for the name, a square Soviet sports sans for everything else." },
+    { name: "Russo", title: ["Russo One", 400], ui: ["Russo One", 400], text: "One square-cornered sans everywhere. Very clear at small sizes." },
+    { name: "8-bit", title: ["Press Start 2P", 400], ui: ["Press Start 2P", 400], text: "Pixel capitals like an old console, close to the crushed 8-bit music. Wide, so long Russian words get small." },
+    { name: "Small pixels", title: ["Tiny5", 400], ui: ["Tiny5", 400], text: "Pixel letters five pixels high, like the current ones but with every Latin and Cyrillic letter. Closest to how the game looks now." },
+    { name: "Scoreboard", title: ["Rubik Mono One", 400], ui: ["Rubik Mono One", 400], text: "Heavy and wide, every letter the same width, like a stadium scoreboard." },
+    { name: "Sport", title: ["Days One", 400], ui: ["Days One", 400], text: "Bold and rounded, with a 1970s sports-poster feel." },
+    { name: "Narrow poster", title: ["Oswald", 600], ui: ["Oswald", 600], text: "Tall narrow letters, like propaganda posters and metro signs. Leaves the most room." },
+    { name: "Old Russian", title: ["Ruslan Display", 400], ui: ["PT Sans Narrow", 700], text: "Old Russian lettering for the name, like the cathedral in the landscape, and a plain narrow sans for the rest." },
+    { name: "Wide modern", title: ["Unbounded", 800], ui: ["Unbounded", 800], text: "Wide, heavy, modern letters. The boldest name here." },
+    { name: "Hand painted", title: ["Underdog", 400], ui: ["Underdog", 400], text: "Hand-painted poster letters, a bit wobbly and playful." },
+  ];
+
+  // Every text of the two screens, at the place and size the game uses (900×700 window, cap height = 5 × pixel).
+  const QUIET = "rgb(130,145,185)", WHITE = "rgb(223,230,245)", GOLD = "rgb(253,224,155)", RED = "rgb(229,56,59)";
+  const WORDS = {
+    CYCLIS: "ЦИКЛИС", "TOP SCORES": "РЕКОРДЫ", "SOUND OFF": "ЗВУК ВЫКЛ", SPACE: "ПРОБЕЛ", "OR TAP": "ИЛИ КОСНИСЬ",
+    MOVE: "ХОД", ROTATE: "ПОВОРОТ", FASTER: "БЫСТРЕЕ", DROP: "СБРОС", PAUSE: "ПАУЗА", SOUND: "ЗВУК", SCORES: "РЕКОРДЫ",
+    SCORE: "ОЧКИ", LEVEL: "УРОВЕНЬ", RINGS: "КОЛЬЦА", BEST: "РЕКОРД", NEXT: "ДАЛЕЕ",
+  };
+  const FAUX = { R: "Я", N: "И", A: "Д", W: "Ш", U: "Ц" };
+  const HELP = [["MOVE", "A D"], ["ROTATE", "W"], ["FASTER", "S"], ["DROP", "SPACE"], ["PAUSE", "P"], ["SOUND", "M"], ["SCORES", "T"]];
+
+  const SCREENS = {
+    title: [
+      { t: "CYCLIS", role: "title", x: 12, y: 12, cap: 45, color: RED, max: 330 },
+      { t: "TOP SCORES", role: "ui", cx: 810, cy: 31.5, cap: 15, color: WHITE, max: 140 },
+      { t: "SOUND OFF", role: "ui", cx: 810, cy: 75.5, cap: 15, color: GOLD, max: 140 },
+      { t: "SPACE", role: "ui", right: 888, y: 631, cap: 22.5, color: WHITE, max: 330 },
+      { t: "OR TAP", role: "ui", right: 888, y: 664, cap: 22.5, color: WHITE, max: 330 },
+      { help: true },
+    ],
+    game: [
+      { t: "SCORE", role: "ui", x: 12, y: 12, cap: 15, color: QUIET, max: 170 },
+      { t: "1080", role: "ui", x: 12, y: 33, cap: 22.5, color: WHITE, max: 170 },
+      { t: "LEVEL", role: "ui", x: 12, y: 72, cap: 15, color: QUIET, max: 170 },
+      { t: "2", role: "ui", x: 12, y: 93, cap: 22.5, color: WHITE, max: 170 },
+      { t: "RINGS", role: "ui", x: 12, y: 583, cap: 15, color: QUIET, max: 170 },
+      { t: "4", role: "ui", x: 12, y: 604, cap: 22.5, color: WHITE, max: 170 },
+      { t: "BEST", role: "ui", x: 12, y: 643, cap: 15, color: QUIET, max: 170 },
+      { t: "1080", role: "ui", x: 12, y: 664, cap: 22.5, color: WHITE, max: 170 },
+      { t: "NEXT", role: "ui", x: 816, y: 12, cap: 15, color: QUIET, max: 150, edge: 888 },
+      { t: "PAUSE", role: "ui", cx: 810, cy: 620.5, cap: 15, color: WHITE, max: 140 },
+      { t: "SOUND OFF", role: "ui", cx: 810, cy: 668.5, cap: 15, color: GOLD, max: 140 },
+    ],
+  };
+
+  // The game's current 3×5 pixel font (from ShapeBatch.cs).
+  const PIX = { "0": "75557", "1": "26227", "2": "71747", "3": "71717", "4": "55711", "5": "74717", "6": "74757", "7": "71111", "8": "75757", "9": "75717",
+    A: "25755", C: "34443", D: "65556", E: "74647", F: "74644", G: "34553", H: "55755", I: "72227", L: "44447", M: "57755", N: "65555",
+    O: "25552", P: "65644", R: "65655", S: "34216", T: "72222", U: "55557", V: "55552", W: "55775", Z: "71247", X: "55255", Y: "55222",
+    J: "11152", Q: "25563", "-": "00700", B: "65656", K: "55655" };
+
+  const state = { option: 1, screen: "title", mode: "faux" };
+  try {
+    const saved = JSON.parse(localStorage.getItem("cyclis-fonts") || "null");
+    if (saved && OPTIONS[saved.option] && SCREENS[saved.screen] && ["latin", "faux", "russian"].includes(saved.mode)) Object.assign(state, saved);
+  } catch (e) {}
+
+  const $ = id => document.getElementById(id);
+  const canvas = $("screen"), ctx = canvas.getContext("2d");
+  const images = {};
+  const capRatio = new Map();
+
+  function word(t, mode) {
+    if (mode === "russian") return WORDS[t] || t;
+    if (mode === "faux") return t.replace(/[RNAWU]/g, c => FAUX[c]);
+    return t;
+  }
+  const keyName = (k, mode) => (mode === "russian" && k === "SPACE" ? "ПРОБЕЛ" : k);
+
+  function css(face, size) { return `${face[1]} ${size}px "${face[0]}"`; }
+  function ratio(face) {
+    const key = face.join("/");
+    if (!capRatio.has(key)) {
+      ctx.save(); ctx.font = css(face, 100);
+      const m = ctx.measureText("HЯ");
+      ctx.restore();
+      const r = m.actualBoundingBoxAscent / 100;
+      capRatio.set(key, r > 0.3 && r < 1.2 ? r : 0.72);
+    }
+    return capRatio.get(key);
+  }
+
+  // Draws text whose capital letters are `cap` high; shrinks it to fit `max` wide. Returns the drawn width.
+  function drawText(t, face, item, cap) {
+    let size = cap / ratio(face);
+    ctx.font = css(face, size);
+    let w = ctx.measureText(t).width;
+    if (item.max && w > item.max) { size *= item.max / w; cap *= item.max / w; ctx.font = css(face, size); w = item.max; }
+    let x, top;
+    if (item.cx != null) { x = item.cx - w / 2; top = item.cy - cap / 2; }
+    else if (item.right != null) { x = item.right - w; top = item.y; }
+    else { x = item.x; top = item.y; if (item.edge && x + w > item.edge) x = item.edge - w; }
+    ctx.fillStyle = item.color;
+    ctx.fillText(t, x, top + cap);
+    return w;
+  }
+
+  function pixelText(t, x, y, p, color) {
+    ctx.fillStyle = color;
+    for (const c of t) {
+      const rows = PIX[c];
+      if (rows) for (let r = 0; r < 5; r++) for (let b = 0; b < 3; b++)
+        if ((+rows[r]) & (4 >> b)) ctx.fillRect(x + b * p, y + r * p, p, p);
+      x += 4 * p;
+    }
+  }
+  const pixelWidth = (t, p) => (t.length * 4 - 1) * p;
+
+  function drawNow(items) {
+    for (const it of items) {
+      if (it.help) {
+        HELP.forEach(([label, key], i) => pixelText((label + "       ").slice(0, 7) + key, 12, 520 + 24 * i, 3, QUIET));
+        continue;
+      }
+      const p = it.cap / 5, w = pixelWidth(it.t, p);
+      let x = it.cx != null ? it.cx - w / 2 : it.right != null ? it.right - w : it.x;
+      const y = it.cx != null ? it.cy - it.cap / 2 : it.y;
+      pixelText(it.t, x, y, p, it.color);
+    }
+  }
+
+  function draw() {
+    const img = images[state.screen];
+    ctx.setTransform(2, 0, 0, 2, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, 900, 700);
+    if (img && img.complete && img.naturalWidth) ctx.drawImage(img, 0, 0, 900, 700);
+    const opt = OPTIONS[state.option], items = SCREENS[state.screen];
+    if (!opt.title) { drawNow(items); return; }
+    ctx.textBaseline = "alphabetic";
+    for (const it of items) {
+      if (it.help) {
+        const face = opt.ui;
+        const labels = HELP.map(([l]) => word(l, state.mode));
+        ctx.font = css(face, 15 / ratio(face));
+        const col = Math.max(96, 12 + Math.max(...labels.map(l => ctx.measureText(l).width)) + 12);
+        HELP.forEach(([, key], i) => {
+          const y = 520 + 24 * i;
+          drawText(labels[i], face, { x: 12, y, color: QUIET }, 15);
+          drawText(keyName(key, state.mode), face, { x: col, y, color: QUIET }, 15);
+        });
+        continue;
+      }
+      drawText(word(it.t, state.mode), it.role === "title" ? opt.title : opt.ui, it, it.cap);
+    }
+  }
+
+  function save() { try { localStorage.setItem("cyclis-fonts", JSON.stringify(state)); } catch (e) {} }
+
+  function update() {
+    document.querySelectorAll("[data-screen]").forEach(b => b.setAttribute("aria-pressed", b.dataset.screen === state.screen));
+    document.querySelectorAll("[data-mode]").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === state.mode));
+    document.querySelectorAll(".card").forEach((c, i) => c.setAttribute("aria-pressed", i === state.option));
+    document.querySelectorAll(".sample-title").forEach((el, i) => { el.textContent = i === 0 ? "CYCLIS" : word("CYCLIS", state.mode); });
+    document.querySelectorAll(".sample-ui").forEach((el, i) => {
+      const m = i === 0 ? "latin" : state.mode;
+      el.innerHTML = `<b>${word("SCORE", m)}</b>1080&ensp;<b>${word("LEVEL", m)}</b>2&ensp;<b>${word("RINGS", m)}</b>4`;
+    });
+    const opt = OPTIONS[state.option];
+    $("status").textContent = state.option === 0
+      ? "Showing the current letters."
+      : `Showing ${state.option}, ${opt.name}. Tell Claude the number to put it in the game.`;
+    $("modeNote").textContent = state.option === 0
+      ? "The current letters exist only in English, so they ignore the Letters setting."
+      : state.mode === "faux" ? "CYCLIS has none of the swapped letters, so the name stays the same; the swaps show on the buttons, the hints and the labels."
+      : state.mode === "russian" ? "Russian: ЦИКЛИС, РЕКОРДЫ (top scores), ЗВУК ВЫКЛ (sound off), ПРОБЕЛ ИЛИ КОСНИСЬ (space or tap), ОЧКИ, УРОВЕНЬ, КОЛЬЦА, РЕКОРД, ДАЛЕЕ."
+      : "";
+    draw();
+    save();
+  }
+
+  // Option cards.
+  const list = $("list");
+  OPTIONS.forEach((o, i) => {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "card";
+    const faces = !o.title ? "ShapeBatch 3×5" : o.title[0] === o.ui[0] ? o.title[0] : `${o.title[0]} + ${o.ui[0]}`;
+    card.innerHTML = `<div class="head"><h2>${i}. ${o.name}</h2><span class="faces"></span></div>` +
+      `<div class="sample-title"></div><div class="sample-ui"></div><p></p>`;
+    card.querySelector(".faces").textContent = faces;
+    card.querySelector("p").textContent = o.text;
+    const st = card.querySelector(".sample-title"), su = card.querySelector(".sample-ui");
+    if (o.title) {
+      st.style.font = `${o.title[1]} 34px/1.15 "${o.title[0]}", "PT Sans", sans-serif`;
+      su.style.font = `${o.ui[1]} 15px/1.4 "${o.ui[0]}", "PT Sans", sans-serif`;
+    } else {
+      st.style.font = `700 34px/1.15 "Courier New", monospace`;
+      su.style.font = `700 15px/1.4 "Courier New", monospace`;
+      st.textContent = "CYCLIS";
+    }
+    card.addEventListener("click", () => { state.option = i; update(); });
+    list.appendChild(card);
+  });
+
+  document.querySelectorAll("[data-screen]").forEach(b => b.addEventListener("click", () => { state.screen = b.dataset.screen; update(); }));
+  document.querySelectorAll("[data-mode]").forEach(b => b.addEventListener("click", () => { state.mode = b.dataset.mode; update(); }));
+
+  for (const name of ["title", "game"]) {
+    const img = new Image();
+    img.onload = () => draw();
+    img.src = `fonts/${name}.png`;
+    images[name] = img;
+  }
+
+  // Wait for every face, Latin and Cyrillic, before measuring and drawing on the canvas.
+  const faces = new Set();
+  OPTIONS.forEach(o => { if (o.title) { faces.add(o.title.join("/")); faces.add(o.ui.join("/")); } });
+  const sample = "CYCLISHЯИДШЦ0123456789 ЦИКЛИСРЕКОРДЫЗВУКВЫКЛПРОБЕЛОЧКИУРОВЕНЬ";
+  update();
+  Promise.all([...faces].map(f => { const [n, w] = f.split("/"); return document.fonts.load(`${w} 40px "${n}"`, sample).catch(() => null); }))
+    .then(() => { capRatio.clear(); draw(); });
+  document.fonts.addEventListener && document.fonts.addEventListener("loadingdone", () => { capRatio.clear(); draw(); });
+})();
+</script>

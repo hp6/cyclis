@@ -1,0 +1,158 @@
+<title>Cyclis Ring Clear Sounds</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&amp;family=Inter:wght@400;500;600&amp;display=swap">
+<style>
+/* Layout: the ring on top flashes with every sound; one row per sound; the music bar stays in reach.
+   Single dark look on purpose: these are the game's own colors. */
+:root { --ground: #0e1220; --panel: #161c30; --line: #465478; --text: #dfe6f5; --quiet: #94a3c8; --accent: #4dd0e1;
+  --display: "Silkscreen", ui-monospace, monospace; --body: "Inter", system-ui, sans-serif; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { background: var(--ground); color: var(--text); font: 400 15px/1.5 var(--body); }
+.page { max-width: 980px; margin-inline: auto; padding-block: 24px 200px; display: grid; gap: 24px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, p { margin: 0; }
+h1 { font: 400 26px/1.2 var(--display); text-wrap: balance; }
+h2 { font: 400 17px/1.3 var(--display); }
+.quiet { color: var(--quiet); max-width: 62ch; }
+.top { display: grid; grid-template-columns: minmax(0, 1fr) 180px; gap: 24px; align-items: center; }
+.top > div { display: grid; gap: 12px; min-width: 0; }
+canvas { width: 180px; height: 180px; max-width: 100%; }
+button { font: 600 14px/1 var(--body); color: var(--text); background: var(--panel); border: 1px solid var(--line); padding: 12px 14px; min-height: 44px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button:active { transform: translateY(1px); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+label { display: flex; gap: 10px; align-items: center; }
+input { accent-color: var(--accent); }
+.list { display: grid; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px 20px; align-items: center; padding-block: 16px; border-top: 1px solid var(--panel); }
+.row > div { min-width: 0; }
+.row.now h2 { color: var(--accent); }
+.rings, .acts { display: flex; gap: 6px; }
+.rings button { padding-inline: 10px; font-variant-numeric: tabular-nums; }
+.rings button.on { background: var(--line); }
+.acts .pick { min-width: 88px; }
+.acts .pick[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--ground); }
+.bar { position: fixed; inset: auto 0 0 0; background: var(--panel); border-top: 1px solid var(--line); padding-block: 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.bar > div { max-width: 948px; margin-inline: auto; display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+.bar button { background: var(--ground); }
+.bar .main { background: var(--accent); border-color: var(--accent); color: var(--ground); min-width: 130px; }
+.bar input { width: 110px; }
+.bar p { flex: 1 1 100%; font-weight: 600; }
+@media (max-width: 820px) { .row { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) { .top { grid-template-columns: minmax(0, 1fr); justify-items: start; } .page { padding-bottom: 290px; } .rings button, .acts button { flex: 1; } .rings button { padding-inline: 4px; } }
+</style>
+<div class="page">
+  <div class="top">
+    <div><h1>Cyclis ring clear sounds</h1>
+    <p class="quiet">Ten sounds for a completed ring, all in the key of the game music. Each has a bigger version for two, three and four rings at once.</p>
+    <p class="quiet">"Like a game" plays the music and lands bricks, then clears one ring and a little later three.</p></div>
+    <canvas id="ring" width="360" height="360" role="img" aria-label="A ring that fills with bricks and flashes when it is complete"></canvas>
+  </div>
+  <div class="list" id="list"></div>
+</div>
+<div class="bar"><div>
+  <button type="button" class="main" id="music" aria-pressed="false">Play music</button>
+  <button type="button" id="quiet">Quiet part</button><button type="button" id="loud">Loud part</button>
+  <label for="musicVolume">Music <input id="musicVolume" type="range" min="0" max="100" value="80"></label>
+  <label for="volume">Sounds <input id="volume" type="range" min="0" max="100" value="80"></label>
+  <p id="status" aria-live="polite">No sound chosen yet.</p>
+</div></div>
+<script>
+const SOUNDS = [
+  ["01-chip-run", "Chip run", "A fast climb on an 8-bit console voice, with a little shake at the top."],
+  ["02-coin", "Coin", "The short arcade reward, with one more coin for each ring."],
+  ["03-music-box", "Music box", "Soft metal notes going up, with a long fade."],
+  ["04-glass", "Glass shimmer", "A burst of tiny glass chimes spreading left and right."],
+  ["05-around", "Around the ring", "A tone runs once around your head for each ring, then a bell. Best with headphones."],
+  ["06-cowbell", "Cowbell run", "The phonk cowbell climbing the scale, over a kick and clap from the track."],
+  ["07-drop", "Bass drop", "A deep 808 boom with the kick and clap from the track."],
+  ["08-choir", "Choir", "A short bright choir chord, fuller with more rings."],
+  ["09-balalaika", "Balalaika strum", "Quick strums and a tremolo, to match the landscape."],
+  ["10-pop", "Suck and pop", "A pull inward and a round pop, one pop for each ring."]];
+const BRICKS = { yellow: "#ffd54f", red: "#e55f5f", orange: "#ff9843", blue: "#5c85f0", green: "#81c784", purple: "#ba68c8", cyan: "#4dd0e1" };
+const names = Object.keys(BRICKS), $ = id => document.getElementById(id);
+let audio, effects, musicGain, loop = null, musicBuffer = null, timers = [], live = [], last = 0, run = 0;
+const cache = {};
+function ready() {
+  if (!audio) {
+    audio = new AudioContext();
+    effects = audio.createGain(); effects.connect(audio.destination);
+    musicGain = audio.createGain(); musicGain.connect(audio.destination); volumes();
+  }
+  return audio.resume();
+}
+function volumes() { if (audio) { effects.gain.value = $("volume").value / 100; musicGain.gain.value = $("musicVolume").value / 100; } }
+function load(path) {
+  return cache[path] || (cache[path] = fetch(path).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => audio.decodeAudioData(b)).catch(e => { delete cache[path]; throw e; }));
+}
+async function sound(path) {
+  await ready(); const buffer = await load(path), node = audio.createBufferSource();
+  node.buffer = buffer; node.connect(effects); node.start(); return node;
+}
+const fail = () => { $("status").textContent = "A sound could not be loaded. Press again to retry."; };
+function stop() { run++; timers.forEach(clearTimeout); timers = []; live.forEach(n => { try { n.stop(); } catch (e) {} }); live = []; }
+const path = (i, n) => "clear/" + SOUNDS[i][0] + "/" + n + ".wav";
+async function clear(i, n) {
+  last = i; document.querySelectorAll(".row").forEach((r, k) => r.classList.toggle("now", k === i));
+  try { live.push(await sound(path(i, n))); } catch (e) { return fail(); }
+  flash(n);
+  const b = $("b" + i + "-" + n); b.classList.add("on"); setTimeout(() => b.classList.remove("on"), 350);
+}
+function land(c) { sound("brick/" + names[c] + ".wav").catch(fail); fillSome(c); }
+async function game(i) {
+  stop(); const mine = run; last = i; await ready();
+  try { await Promise.all([1, 3].map(n => load(path(i, n))).concat(names.map(n => load("brick/" + n + ".wav")))); if (!loop) await startMusic(48); } catch (e) { return fail(); }
+  if (mine !== run) return;
+  const at = (ms, f) => timers.push(setTimeout(f, ms));
+  empty(); [3, 6, 0, 5].forEach((c, k) => at(k * 650, () => land(c)));
+  at(2600, () => { land(1); clear(i, 1); });
+  [4, 2, 6].forEach((c, k) => at(4700 + k * 650, () => land(c)));
+  at(6650, () => { land(0); clear(i, 3); });
+}
+SOUNDS.forEach(([file, name, text], i) => {
+  const row = document.createElement("section"); row.className = "row"; row.setAttribute("aria-label", name);
+  row.innerHTML = "<div><h2>" + (i + 1) + ". " + name + "</h2><p class=\"quiet\">" + text + "</p></div><div class=\"rings\"></div><div class=\"acts\"><button type=\"button\">Like a game</button><button type=\"button\" class=\"pick\" aria-pressed=\"false\">Choose</button></div>";
+  for (let n = 1; n <= 4; n++) {
+    const b = document.createElement("button"); b.type = "button"; b.id = "b" + i + "-" + n; b.textContent = n + (n === 1 ? " ring" : " rings");
+    b.setAttribute("aria-label", name + ", " + b.textContent); b.addEventListener("click", () => { stop(); clear(i, n); }); row.querySelector(".rings").append(b);
+  }
+  const [play, pick] = row.querySelectorAll(".acts button");
+  play.addEventListener("click", () => game(i));
+  pick.addEventListener("click", () => {
+    document.querySelectorAll(".pick").forEach(p => { p.setAttribute("aria-pressed", p === pick); p.textContent = p === pick ? "Chosen" : "Choose"; });
+    $("status").textContent = "You chose " + (i + 1) + ", " + name + ". Tell Claude the number to put it in the game.";
+  });
+  $("list").append(row);
+});
+async function startMusic(at) {
+  await ready(); musicBuffer = musicBuffer || load("music.mp3");
+  let buffer; try { buffer = await musicBuffer; } catch (e) { musicBuffer = null; $("music").textContent = "Try music again"; return; }
+  if (loop) loop.stop();
+  loop = audio.createBufferSource(); loop.buffer = buffer; loop.loop = true; loop.connect(musicGain); loop.start(0, at);
+  $("music").textContent = "Stop music"; $("music").setAttribute("aria-pressed", "true");
+}
+function stopMusic() { stop(); if (loop) { loop.stop(); loop = null; } $("music").textContent = "Play music"; $("music").setAttribute("aria-pressed", "false"); }
+$("music").addEventListener("click", () => loop ? stopMusic() : startMusic(48));
+$("quiet").addEventListener("click", () => startMusic(3));
+$("loud").addEventListener("click", () => startMusic(48));
+for (const id of ["musicVolume", "volume"]) $(id).addEventListener("input", volumes);
+addEventListener("keydown", e => { if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && /^[1-4]$/.test(e.key)) { stop(); clear(last, +e.key); } });
+
+// The ring: 48 slots and the outer four of the 12 rings, log-polar as in the game.
+const g = $("ring").getContext("2d"), SLOTS = 48, RINGS = 12, calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let cells = [], lit = 0, until = 0, filled = 0;
+function empty() { filled = 0; cells = Array.from({ length: 4 }, () => Array(SLOTS).fill(null)); draw(); }
+function fillSome(c) { for (let k = 0; k < 9; k++, filled++) for (let r = 0; r < 4; r++) cells[r][(filled * 5) % SLOTS] = r < 3 || filled % 3 ? Object.values(BRICKS)[(c + r + (filled >> 1)) % 7] : null; draw(); }
+function flash(n) { for (let r = 0; r < n; r++) for (let s = 0; s < SLOTS; s++) cells[r][s] = cells[r][s] || Object.values(BRICKS)[(s >> 2) % 7]; lit = n; until = performance.now() + 350; step(); }
+function step() { const left = until - performance.now(); if (left > 0) { draw(left / 350); requestAnimationFrame(step); } else { for (let r = 0; r < lit; r++) cells[r].fill(null); lit = 0; filled = 0; draw(); } }
+function draw(flash = 0) {
+  g.clearRect(0, 0, 360, 360); const radius = r => 172 * Math.exp(-r * 2 * Math.PI / SLOTS);
+  for (let r = 0; r < RINGS; r++) for (let s = 0; s < SLOTS; s++) {
+    const a = (s / SLOTS) * 2 * Math.PI - Math.PI / 2, b = a + 2 * Math.PI / SLOTS - 0.012;
+    g.beginPath(); g.arc(180, 180, radius(r) - 1, a, b); g.arc(180, 180, radius(r + 1), b, a, true); g.closePath();
+    g.fillStyle = flash && r < lit && (calm ? false : flash > 0.4) ? "#ffffff" : (r < 4 && cells[r][s]) || "#1a2136"; g.fill();
+  }
+}
+empty(); for (let k = 0; k < 4; k++) fillSome(k * 2);
+</script>

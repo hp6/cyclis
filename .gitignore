@@ -1,0 +1,24 @@
+# Build output
+bin/
+obj/
+publish/
+logs/
+*.zip
+
+# Score server: installed packages, local database, local secrets
+server/node_modules/
+server/.wrangler/
+server/.dev.vars
+
+# Audio drafts and downloads; the game uses music/game, sounds/brick and sounds/clear
+/*.mp3
+music/stems/
+music/variants/
+sounds/*variations/
+
+# Editors and tools
+.vs/
+.vscode/
+*.user
+__pycache__/
+.DS_Store

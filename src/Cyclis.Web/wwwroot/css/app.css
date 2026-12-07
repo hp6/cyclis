@@ -1,0 +1,4 @@
+html, body { margin: 0; background: #0e1220; color: #dfe6f5; font-family: sans-serif; overflow: hidden; }
+#loading { position: fixed; inset: 0; display: grid; place-items: center; font-size: 1.5rem; }
+#theCanvas { position: fixed; inset: 0; -webkit-user-select: none; user-select: none; }
+#blazor-error-ui { display: none; position: fixed; bottom: 0; width: 100%; padding: 1rem; background: #7a1f2b; }

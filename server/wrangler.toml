@@ -1,0 +1,13 @@
+name = "scores"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+# Made by `npx wrangler d1 create cyclis-scores` (see README.md).
+[[d1_databases]]
+binding = "DB"
+database_name = "cyclis-scores"
+database_id = "9dbcfd2b-1355-4e04-abe0-e9e849258ddc"
+migrations_dir = "migrations"
+
+[observability]
+enabled = true

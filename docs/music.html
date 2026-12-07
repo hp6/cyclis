@@ -1,0 +1,120 @@
+<title>Cyclis Background Music</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&amp;family=Inter:wght@400;500;600&amp;display=swap">
+<style>
+/* Layout: a list of tracks to switch between; the player bar sticks to the bottom so it stays in reach.
+   Single dark look on purpose: these are the game's own colors. */
+:root { --ground: #0e1220; --panel: #161c30; --line: #465478; --text: #dfe6f5; --quiet: #94a3c8; --accent: #4dd0e1; --red: #e5383b;
+  --display: "Silkscreen", ui-monospace, monospace; --body: "Inter", system-ui, sans-serif; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { background: var(--ground); color: var(--text); font: 400 15px/1.5 var(--body); }
+.page { max-width: 860px; margin-inline: auto; padding-block: 24px 200px; display: grid; gap: 20px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, p { margin: 0; }
+h1 { font: 400 26px/1.2 var(--display); text-wrap: balance; }
+h2 { font: 400 17px/1.3 var(--display); }
+.quiet { color: var(--quiet); max-width: 65ch; }
+button { font: 600 14px/1 var(--body); color: var(--text); background: var(--panel); border: 1px solid var(--line); padding: 12px 14px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--ground); }
+.list { display: grid; }
+.row { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 16px; align-items: center; padding-block: 14px; border-top: 1px solid var(--panel); }
+.row.now h2 { color: var(--accent); }
+.row .kind { font-size: 13px; color: var(--quiet); }
+.bar { position: fixed; inset: auto 0 0 0; background: var(--panel); border-top: 1px solid var(--line); padding-block: 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.bar > div { max-width: 828px; margin-inline: auto; display: grid; gap: 10px; }
+.line { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+.line input[type="range"] { flex: 1; min-width: 80px; }
+.line label { display: flex; gap: 8px; align-items: center; }
+input { accent-color: var(--accent); }
+output { font-variant-numeric: tabular-nums; color: var(--quiet); }
+#status { font-weight: 600; min-width: 0; flex: 1 1 180px; }
+@media (max-width: 560px) { .row { grid-template-columns: 78px minmax(0, 1fr); } .row .pick { grid-column: 2; justify-self: start; } .page { padding-bottom: 260px; } }
+</style>
+<div class="page">
+  <h1>Cyclis background music</h1>
+  <p class="quiet">Ten versions of your phonk track without the voices, all equally loud on average and cut to loop. Switching keeps your place in the music. Turn on the bricks to hear how each one sits under the game's sounds.</p>
+  <div class="list" id="list"></div>
+</div>
+<div class="bar"><div>
+  <div class="line"><button type="button" id="toggle">Play</button><span id="status" aria-live="polite">Nothing is playing.</span><output id="time">0:00 / 0:00</output></div>
+  <div class="line"><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position in the track"></div>
+  <div class="line"><button type="button" id="loop">Hear the loop point</button><label for="bricks"><input id="bricks" type="checkbox"> Brick sounds</label><label for="volume">Volume <input id="volume" type="range" min="0" max="100" value="80"></label></div>
+</div></div>
+<script>
+const TRACKS = [
+  ["00-original", "Your original", "The phonk track with its voices, turned down to match.", "", -12],
+  ["01-slowed", "Slowed", "85% speed, lower pitch.", "Your recording"],
+  ["02-slowed-reverb", "Slowed and reverb", "78% speed in a large hall.", "Your recording"],
+  ["03-crushed-8-bit", "Crushed 8-bit", "11 kHz and 5 bits, gritty.", "Your recording"],
+  ["04-console-16-bit", "Warm 16-bit", "Like a 16-bit console cartridge, with a soft top and short echo.", "Your recording"],
+  ["05-chip-nes", "8-bit chip", "Two pulses, a triangle and noise.", "Replayed on synth voices"],
+  ["06-chip-handheld", "Handheld chip", "Thinner and brighter.", "Replayed on synth voices"],
+  ["07-chip-fm", "16-bit FM chip", "FM voices, pads, soft drums and echo.", "Replayed on synth voices"],
+  ["08-chip-nes-slowed", "Slowed 8-bit chip", "The 8-bit chip at 75% speed, in a small hall.", "Replayed on synth voices"],
+  ["09-lofi", "Lo-fi tape", "90% speed, muffled, worn tape and vinyl crackle.", "Your recording"],
+  ["10-soviet-radio", "Soviet radio", "From an old kitchen loudspeaker, with static.", "Your recording"],
+  ["11-no-voices", "Voices removed", "The plain track without voices. All ten variants use this.", "For comparison"],
+  ["12-no-voices-strong", "Stronger removal", "Also drops some tones that might be voice or synth.", "For comparison"],
+  ["13-removed-voices", "Only what was removed", "The voices by themselves, to check nothing else went with them.", "For comparison"]];
+const ranked = i => i >= 1 && i <= 10;
+const BRICKS = ["yellow", "red", "orange", "blue", "green", "purple", "cyan"];
+const $ = id => document.getElementById(id);
+let audio, music, effects, node = null, buffer = null, current = -1, startedAt = 0, offset = 0, playing = false, ticket = 0, brickBuffers = null, brickTimer = 0;
+const data = {};
+function ready() {
+  if (!audio) { audio = new AudioContext(); music = audio.createGain(); effects = audio.createGain(); music.connect(audio.destination); effects.connect(audio.destination); volume(); }
+  return audio.resume();
+}
+function volume() { if (audio) { const v = $("volume").value / 100; music.gain.value = v * 10 ** ((current >= 0 && TRACKS[current][4] || 0) / 20); effects.gain.value = v; } }
+const bytes = url => data[url] || (data[url] = fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch(e => { delete data[url]; throw e; }));
+const decode = async url => audio.decodeAudioData((await bytes(url)).slice(0));
+const position = () => buffer ? (playing ? (offset + audio.currentTime - startedAt) % buffer.duration : offset) : 0;
+function halt() { if (node) { node.onended = null; node.stop(); node.disconnect(); node = null; } }
+function go(at) {
+  halt(); offset = at; startedAt = audio.currentTime;
+  node = audio.createBufferSource(); node.buffer = buffer; node.loop = true; node.connect(music); node.start(0, at); playing = true; show();
+}
+function pause() { offset = position(); halt(); playing = false; show(); }
+async function choose(i) {
+  const mine = ++ticket; await ready();
+  if (i === current && buffer) { playing ? pause() : go(offset); return; }
+  $("status").textContent = "Loading " + TRACKS[i][1] + "…";
+  try {
+    const next = await decode("music/" + TRACKS[i][0] + ".mp3"); if (mine !== ticket) return;
+    const share = buffer ? position() / buffer.duration : 0;
+    buffer = next; current = i; volume(); go(Math.min(0.999, share) * buffer.duration);
+  } catch (e) { if (mine === ticket) $("status").textContent = "Could not load " + TRACKS[i][1] + ". Press Play to try again."; }
+}
+const clock = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+function show() {
+  $("toggle").textContent = playing ? "Pause" : "Play";
+  if (current >= 0) $("status").textContent = (ranked(current) ? current + ". " : "") + TRACKS[current][1];
+  TRACKS.forEach((t, i) => { $("row" + i).classList.toggle("now", i === current); $("play" + i).textContent = playing && i === current ? "Pause" : "Play"; });
+}
+setInterval(() => { if (buffer) { $("time").textContent = clock(position()) + " / " + clock(buffer.duration); if (document.activeElement !== $("seek") || playing) $("seek").value = position() / buffer.duration * 1000; } }, 250);
+TRACKS.forEach(([file, name, text, kind], i) => {
+  const row = document.createElement("section"); row.className = "row"; row.id = "row" + i; row.setAttribute("aria-label", name);
+  row.innerHTML = "<button type=\"button\" id=\"play" + i + "\">Play</button><div><h2>" + (ranked(i) ? i + ". " : "") + name + "</h2><p class=\"quiet\">" + text + "</p>" + (kind ? "<p class=\"kind\">" + kind + "</p>" : "") + "</div>" + (ranked(i) ? "<button type=\"button\" class=\"pick\" aria-pressed=\"false\">Choose</button>" : "<span></span>");
+  row.querySelector("button").addEventListener("click", () => choose(i));
+  const pick = row.querySelector(".pick");
+  if (pick) pick.addEventListener("click", () => {
+    document.querySelectorAll(".pick").forEach(p => { p.setAttribute("aria-pressed", p === pick); p.textContent = p === pick ? "Chosen" : "Choose"; });
+    $("status").textContent = "You chose " + i + ", " + name + ". Tell Claude the number.";
+  });
+  $("list").append(row);
+});
+$("toggle").addEventListener("click", () => choose(current < 0 ? 1 : current));
+$("seek").addEventListener("input", () => { if (buffer) { const at = $("seek").value / 1000 * buffer.duration; playing ? go(at) : offset = at; } });
+$("loop").addEventListener("click", async () => { if (!buffer) await choose(1); if (buffer) go(Math.max(0, buffer.duration - 5)); });
+$("volume").addEventListener("input", volume);
+$("bricks").addEventListener("change", async () => {
+  clearInterval(brickTimer); if (!$("bricks").checked) return;
+  await ready();
+  try { if (!brickBuffers) brickBuffers = await Promise.all(BRICKS.map(b => decode("brick/" + b + ".wav"))); }
+  catch (e) { $("bricks").checked = false; $("status").textContent = "Could not load the brick sounds. Try again."; return; }
+  brickTimer = setInterval(() => { const n = audio.createBufferSource(); n.buffer = brickBuffers[Math.floor(Math.random() * 7)]; n.connect(effects); n.start(); }, 1400);
+});
+</script>

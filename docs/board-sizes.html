@@ -1,0 +1,326 @@
+<title>Cyclis Board Sizes</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&amp;family=Inter:wght@400;500;600&amp;display=swap">
+<style>
+/* Layout: the game board leads on the left; a 3x3 wall of live board drawings picks the size on the right.
+   Single dark look on purpose: these are the game's own colors. */
+:root {
+  --ground: #0e1220; --panel: #161c30; --cell: #222b47; --rim: #465478;
+  --text: #dfe6f5; --quiet: #94a3c8; --accent: #4dd0e1; --warn: #ffd54f;
+  --display: "Silkscreen", ui-monospace, monospace;
+  --body: "Inter", system-ui, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--ground); color: var(--text); font: 400 15px/1.55 var(--body); }
+.page { max-width: 1180px; margin-inline: auto; padding-block: 24px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 32px; }
+h1, h2, p { margin: 0; }
+h1 { font: 400 26px/1.2 var(--display); text-wrap: balance; }
+h2 { font: 400 17px/1.3 var(--display); }
+.intro { color: var(--quiet); max-width: 65ch; }
+.top { display: grid; gap: 6px; }
+.main { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 32px; align-items: start; }
+.play, .side, .block { display: grid; gap: 16px; min-width: 0; }
+.stage { position: relative; aspect-ratio: 1; width: 100%; max-width: 100%; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: manipulation; }
+.banner { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; text-align: center; pointer-events: none; }
+.banner strong { font: 400 22px/1.2 var(--display); background: var(--ground); padding: 4px 12px; }
+.banner strong:empty { display: none; }
+.banner button { pointer-events: auto; }
+.hud { display: flex; flex-wrap: wrap; gap: 8px 28px; align-items: center; }
+.hud div { display: grid; }
+.hud span, dt, th { font-size: 12px; color: var(--quiet); font-weight: 500; }
+.hud b { font: 400 19px/1.2 var(--display); }
+.hud canvas { width: 72px; height: 36px; }
+button { font: 600 14px/1 var(--body); color: var(--text); background: var(--panel); border: 1px solid var(--rim); padding: 12px 16px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.primary { background: var(--accent); border-color: var(--accent); color: var(--ground); }
+.pad { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.pad button { padding: 16px 2px; user-select: none; -webkit-user-select: none; touch-action: none; min-width: 0; font-size: 13px; }
+.keys { color: var(--quiet); font-size: 13px; }
+.wall { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.wall button { background: var(--ground); display: grid; gap: 6px; padding: 10px 6px; justify-items: center; }
+.wall canvas { width: 100%; max-width: 120px; aspect-ratio: 1; }
+.wall button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.wall b { font: 400 14px/1.2 var(--display); }
+.wall small { color: var(--quiet); font-weight: 400; line-height: 1.3; }
+.slider { display: grid; grid-template-columns: 110px minmax(0, 1fr) 34px; gap: 12px; align-items: center; }
+.slider input { width: 100%; accent-color: var(--accent); }
+.slider output { font-variant-numeric: tabular-nums; text-align: right; }
+dl { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0; }
+dd { margin: 0; font-variant-numeric: tabular-nums; }
+.warn { color: var(--warn); font-size: 13px; min-height: 1.5em; }
+.copy { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+code { font: 400 13px/1.4 ui-monospace, monospace; background: var(--panel); padding: 10px 12px; overflow-x: auto; min-width: 0; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 9px 14px; white-space: nowrap; border-bottom: 1px solid var(--cell); }
+th:nth-child(-n+2), td:nth-child(-n+2), th:last-child, td:last-child { text-align: left; }
+td:last-child { white-space: normal; min-width: 200px; }
+tr[aria-current="true"] td { background: var(--panel); }
+@media (max-width: 820px) { .main { grid-template-columns: minmax(0, 1fr); } }
+</style>
+<div class="page">
+  <header class="top">
+    <h1>Cyclis board sizes</h1>
+    <p class="intro">Pick a board and play it. Slots is the number of blocks around the circle. Rings is how many blocks fit from the wall to the hub.</p>
+  </header>
+  <div class="main">
+    <section class="play" aria-label="Game">
+      <div class="hud">
+        <div><span>Score</span><b id="score">0</b></div><div><span>Rings cleared</span><b id="cleared">0</b></div>
+        <div><span>Level</span><b id="level">1</b></div><div><span>Best here</span><b id="best">0</b></div>
+        <div><span>Next</span><canvas id="next"></canvas></div>
+      </div>
+      <div class="stage"><canvas id="board" aria-label="Game board"></canvas>
+        <div class="banner" id="banner"><strong id="message"></strong><button class="primary" id="start" type="button">Play 48 × 12</button></div>
+      </div>
+      <div class="pad">
+        <button type="button" data-k="left">Left</button><button type="button" data-k="right">Right</button><button type="button" data-k="rotate">Rotate</button><button type="button" data-k="soft">Faster</button><button type="button" data-k="drop">Drop</button>
+      </div>
+      <p class="keys">Arrows or A/D move, Up/W/X rotates, Down/S speeds up, Space drops, P pauses, 1 to 9 changes the board.</p>
+    </section>
+    <section class="side" aria-label="Board sizes">
+      <div class="wall" id="wall"></div>
+      <div class="block">
+        <h2>Your own size</h2>
+        <label class="slider" for="slots">Slots around <input id="slots" type="range" min="12" max="72" value="48"><output id="slotsOut"></output></label>
+        <label class="slider" for="rings">Rings deep <input id="rings" type="range" min="5" max="30" value="12"><output id="ringsOut"></output></label>
+        <dl><div><dt>Hub</dt><dd id="hub"></dd></div><div><dt>Fewest pieces per ring</dt><dd id="ppr"></dd></div><div><dt>Smallest block</dt><dd id="small"></dd></div></dl>
+        <p class="warn" id="warn"></p>
+        <div class="copy"><code id="line"></code><button type="button" id="copy">Copy line</button></div>
+      </div>
+    </section>
+  </div>
+  <section class="block">
+    <h2>Compare the nine sizes</h2>
+    <div class="scroll"><table><thead><tr><th>Key</th><th>Slots × rings</th><th>Hub</th><th>Fewest pieces per ring</th><th>Bot rings per game</th><th>Bot games survived</th><th>Feel</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <p class="intro">The bot figures are averages of 10 games of up to 300 pieces, from the project's C# tests. The bot never races the clock, so they compare boards and do not predict your score. This page is a JavaScript copy of the game's rules and speeds.</p>
+  </section>
+</div>
+<script>
+const SIZES = [[36,13,32.1,10,"First log-polar size"],[36,9,32.1,10,"Same circle, bigger new pieces"],[30,10,38.5,10,"Slightly quicker"],[24,9,49,10,"Large blocks, clears most often"],[24,6,27.4,4,"Short and tense"],[18,6,10.8,0,"Huge blocks, very hard"],[48,17,23.8,10,"Bigger and slower"],[48,12,23.8,10,"Game default: long games, big new pieces"],[60,22,18.7,10,"Very long games"]];
+const COLORS = ["#4dd0e1","#ffd54f","#ba68c8","#81c784","#e55f5f","#ff9843","#5c85f0"];
+const SHAPES = [["####"],["##","##"],["###",".#."],["##.",".##"],[".##","##."],["###","#.."],["###","..#"]];
+const SCORE = [0,100,300,500,800], TAU = Math.PI * 2;
+const make = k => { const c = []; SHAPES[k].forEach((r, y) => [...r].forEach((v, x) => v === "#" && c.push([x, y]))); return piece(k, c); };
+const piece = (k, c) => ({ k, c, w: 1 + Math.max(...c.map(p => p[0])), h: 1 + Math.max(...c.map(p => p[1])) });
+const turn = p => piece(p.k, p.c.map(([x, y]) => [p.h - 1 - y, x]));
+const hubOf = (s, r) => Math.exp(-r * TAU / s);
+
+class World {
+  constructor(slots, rings, random = Math.random) {
+    Object.assign(this, { slots, rings, random, cells: Array.from({ length: rings }, () => new Array(slots).fill(0)), bag: [], score: 0, cleared: 0, clearing: [], timer: 0, slot: 0, cur: null });
+    this.next = this.draw(); this.spawn();
+  }
+  get level() { return 1 + Math.floor(this.cleared / 4); }
+  get speed() { return this.rings / 13 * Math.min(12, 2 + (this.level - 1) * 0.6); }
+  wrap(s) { return ((s % this.slots) + this.slots) % this.slots; }
+  draw() {
+    if (!this.bag.length) { this.bag = [0,1,2,3,4,5,6]; for (let i = 6; i > 0; i--) { const j = Math.floor(this.random() * (i + 1)); [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]]; } }
+    return make(this.bag.shift());
+  }
+  hits(p, s, r) { return p.c.some(([x, y]) => r + y < 0 || (r + y < this.rings && this.cells[r + y][this.wrap(s + x)])); }
+  land(p, s, r) { while (!this.hits(p, s, r - 1)) r--; return r; }
+  spawn() {
+    const p = this.next;
+    if (this.cur) this.slot = this.wrap(this.slot + Math.trunc((this.cur.w - p.w) / 2));
+    this.cur = p; this.next = this.draw(); this.ring = this.rings - p.h; this.fall = this.lock = this.resets = 0;
+    this.phase = this.hits(p, this.slot, this.ring) ? "over" : "falling";
+  }
+  place(p, s) {
+    if (this.hits(p, s, this.ring)) return false;
+    this.cur = p; this.slot = this.wrap(s);
+    if (this.resets < 15) { if (this.lock > 0) this.resets++; this.lock = 0; }
+    return true;
+  }
+  settle() {
+    let fits = true;
+    for (const [x, y] of this.cur.c) { const r = this.ring + y; if (r >= this.rings) fits = false; else this.cells[r][this.wrap(this.slot + x)] = this.cur.k + 1; }
+    if (!fits) { this.phase = "over"; return; }
+    this.score += 10;
+    this.clearing = this.cells.map((row, i) => row.every(Boolean) ? i : -1).filter(i => i >= 0);
+    if (!this.clearing.length) return this.spawn();
+    this.score += SCORE[this.clearing.length] * this.level;
+    this.cleared += this.clearing.length; this.timer = 0.35; this.phase = "clearing";
+  }
+  finishClear() {
+    this.cells = this.cells.filter((_, i) => !this.clearing.includes(i));
+    while (this.cells.length < this.rings) this.cells.push(new Array(this.slots).fill(0));
+    this.clearing = []; this.spawn();
+  }
+  get screenUp() { return Math.cos((this.slot + this.cur.w / 2) / this.slots * TAU); }
+  update(dt, { move = 0, rotate = false, soft = false, drop = false }) {
+    if (this.phase === "clearing") { this.timer -= dt; if (this.timer <= 0) this.finishClear(); return; }
+    if (this.phase !== "falling") return;
+    for (let i = Math.abs(move); i > 0; i--) if (!this.place(this.cur, this.slot + Math.sign(move))) break;
+    if (rotate) { const t = turn(this.cur), s = this.slot + Math.trunc((this.cur.w - t.w) / 2); for (const d of [0, 1, -1, 2, -2]) if (this.place(t, s + d)) break; }
+    if (drop) { this.ring = this.land(this.cur, this.slot, this.ring); return this.settle(); }
+    this.fall += dt * (soft ? Math.max(18 * this.rings / 13, this.speed) : this.speed);
+    const grounded = () => this.hits(this.cur, this.slot, this.ring - 1);
+    while (this.fall >= 1 && !grounded()) { this.fall--; this.ring--; this.lock = 0; }
+    if (!grounded()) return;
+    this.fall = 0; this.lock += dt;
+    if (this.lock >= 0.5) this.settle();
+  }
+}
+// A part-filled board for the still pictures, placed by a simple greedy player.
+function sample(slots, rings) {
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const w = new World(slots, rings, rnd);
+  for (let n = Math.round(slots * 0.42); n > 0 && w.phase === "falling"; n--) {
+    let best = [1e9];
+    for (let t = 0, p = w.cur; t < 4; t++, p = turn(p)) for (let s = 0; s < slots; s++) {
+      const r = w.land(p, s, rings); let cost = rnd();
+      for (const [x, y] of p.c) { cost += r + y; if (r + y >= rings) { cost += 1e6; continue; } for (let q = r + y - 1; q >= 0 && !w.cells[q][w.wrap(s + x)] && !p.c.some(o => o[0] === x && o[1] + r === q); q--) cost += 5; }
+      if (cost < best[0]) best = [cost, p, s];
+    }
+    w.cur = best[1]; w.slot = best[2]; w.ring = w.land(w.cur, w.slot, rings); w.settle();
+    if (w.phase === "clearing") w.finishClear();
+  }
+  return w;
+}
+
+// Left and right follow the screen, but keep their meaning during a run of presses:
+// otherwise a piece tapped past the far left or right would bounce back there.
+class Steering {
+  constructor() { this.keys = []; this.queue = []; this.dir = 0; this.turn = 1; this.repeat = 0; this.idle = Infinity; this.next = null; }
+  press(d) { if (!this.keys.includes(d)) { this.keys.push(d); this.queue.push(d); } }   // the last key pressed wins
+  release(d) { this.keys = this.keys.filter(k => k !== d); }
+  update(dt, w) {
+    if (this.next !== w.next) { this.next = w.next; this.idle = Infinity; }
+    let move = 0;
+    const held = this.keys.length ? this.keys[this.keys.length - 1] : 0;
+    if (this.queue.length) {
+      for (const d of this.queue) {       // every press moves one slot, even one shorter than a frame
+        if (this.dir === 0 && this.idle >= 0.6 && Math.abs(w.screenUp) > 0.35) this.turn = w.screenUp > 0 ? 1 : -1;
+        this.idle = 0; move += d * this.turn;
+      }
+      this.queue = []; this.repeat = 0.17;
+    } else if (held !== this.dir) { if (held) { move = held * this.turn; this.repeat = 0.17; } }
+    else if (held) for (this.repeat -= dt; this.repeat <= 0; this.repeat += 0.04 * 36 / w.slots) move += held * this.turn;
+    this.dir = held;
+    if (held) this.idle = 0; else this.idle += dt;
+    return move;
+  }
+}
+
+const $ = id => document.getElementById(id);
+function fit(canvas) {
+  const d = window.devicePixelRatio || 1, w = Math.round(canvas.clientWidth * d), h = Math.round(canvas.clientHeight * d);
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  const g = canvas.getContext("2d"); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h);
+  return [g, canvas.clientWidth, canvas.clientHeight];
+}
+function drawBoard(canvas, w, active) {
+  const [g, size] = fit(canvas), R = size / 2 - Math.max(2, size * 0.008), step = TAU / w.slots;
+  if (R <= 0) return;
+  const rad = r => R * Math.exp(-r * step), ang = s => s * step - Math.PI / 2;
+  g.translate(size / 2, size / 2);
+  g.lineWidth = Math.max(1, size * 0.006); g.strokeStyle = "#465478"; g.beginPath(); g.arc(0, 0, R + g.lineWidth / 2 + 0.5, 0, TAU); g.stroke();
+  const cell = (s, r, color, alpha = 1) => {
+    const gap = Math.min(0.8 / (rad(r) * step), 0.08);
+    g.globalAlpha = alpha; g.fillStyle = color; g.beginPath();
+    g.arc(0, 0, rad(r + gap), ang(s + gap), ang(s + 1 - gap)); g.arc(0, 0, rad(r + 1 - gap), ang(s + 1 - gap), ang(s + gap), true);
+    g.closePath(); g.fill(); g.globalAlpha = 1;
+  };
+  for (let r = 0; r < w.rings; r++) for (let s = 0; s < w.slots; s++) {
+    const v = w.cells[r][s]; cell(s, r, "#222b47");
+    if (v) cell(s, r, w.clearing.includes(r) ? "#ffffff" : COLORS[v - 1], w.clearing.includes(r) ? Math.max(0, Math.min(1, w.timer / 0.22)) : 1);
+  }
+  if (w.phase === "falling" && active) {
+    const p = w.cur, ghost = w.land(p, w.slot, w.ring);
+    for (const [x, y] of p.c) cell(w.slot + x, ghost + y, COLORS[p.k], 0.35);
+    for (const [x, y] of p.c) cell(w.slot + x, w.ring + y, COLORS[p.k]);
+  }
+}
+let slots = 48, rings = 12, world = sample(48, 12), state = "ready", last = 0;
+const bests = {}; try { Object.assign(bests, JSON.parse(localStorage.getItem("bests") || "{}")); } catch (e) {}
+const held = {}, taps = {}; let steer = new Steering();
+const id = () => slots + "x" + rings;
+
+function hud() {
+  const live = state !== "ready";
+  $("score").textContent = live ? world.score : 0; $("cleared").textContent = live ? world.cleared : 0; $("level").textContent = live ? world.level : 1;
+  $("best").textContent = bests[id()] || 0;
+  const [g] = fit($("next")); if (live) { g.fillStyle = COLORS[world.next.k]; for (const [x, y] of world.next.c) g.fillRect(x * 16, 2 + y * 16, 15, 15); }
+}
+function paint() { drawBoard($("board"), world, state !== "ready"); hud(); }
+function setState(s) {
+  state = s; $("banner").hidden = s === "playing";
+  $("message").textContent = s === "over" ? "Game over" : s === "paused" ? "Paused" : "";
+  $("start").textContent = s === "over" ? "Play again" : s === "paused" ? "Resume" : "Play " + slots + " × " + rings;
+  paint();
+}
+function choose(s, r) {
+  slots = s; rings = r; world = sample(s, r);
+  $("slots").value = s; $("rings").value = r; $("slotsOut").textContent = s; $("ringsOut").textContent = r;
+  const hub = hubOf(s, r), px = hub * Math.exp(TAU / s) * 330 * TAU / s;
+  $("hub").textContent = Math.round(hub * 100) + "% of the radius"; $("ppr").textContent = s / 4; $("small").textContent = px.toFixed(1) + " px on a 700 px board";
+  $("warn").textContent = px < 4 ? "New pieces will be too small to read. Use fewer rings." : hub > 0.35 ? "The hub takes up a lot of the board. Add rings for more room." : "";
+  $("line").textContent = "public static readonly BoardSize Board = new BoardSize(" + s + ", " + r + ");";
+  SIZES.forEach((z, i) => { const on = z[0] === s && z[1] === r; $("size" + i).setAttribute("aria-pressed", on); $("row" + i).setAttribute("aria-current", on); });
+  setState("ready");
+}
+function start() {
+  if (document.activeElement) document.activeElement.blur();
+  if (state !== "paused") world = new World(slots, rings);
+  for (const k in held) held[k] = false; for (const k in taps) taps[k] = false;
+  steer = new Steering(); last = performance.now(); setState("playing"); requestAnimationFrame(frame);
+}
+function frame(now) {
+  if (state !== "playing") return;
+  let dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = Math.max(last, now);
+  const move = steer.update(dt, world);
+  world.update(dt, { move, rotate: taps.rotate, soft: held.soft, drop: taps.drop });
+  taps.rotate = taps.drop = false;
+  if (world.phase === "over") {
+    bests[id()] = Math.max(bests[id()] || 0, world.score); try { localStorage.setItem("bests", JSON.stringify(bests)); } catch (e) {}
+    $("start").disabled = true; setTimeout(() => { $("start").disabled = false; }, 600);
+    setState("over"); return;
+  }
+  paint(); requestAnimationFrame(frame);
+}
+function press(k) {
+  if (k === "left" || k === "right") steer.press(k === "left" ? -1 : 1);
+  else if (k === "soft") held.soft = true;
+  else taps[k] = true;
+}
+function release(k) { held[k] = false; if (k === "left" || k === "right") steer.release(k === "left" ? -1 : 1); }
+const KEYS = { ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right", ArrowDown: "soft", KeyS: "soft", ArrowUp: "rotate", KeyW: "rotate", KeyX: "rotate", Space: "drop" };
+addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const n = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
+  if (n && !e.repeat) { choose(SIZES[n[1] - 1][0], SIZES[n[1] - 1][1]); start(); return; }
+  if (e.code === "KeyP" && (state === "playing" || state === "paused")) { state === "playing" ? setState("paused") : start(); return; }
+  const k = KEYS[e.code]; if (!k) return;
+  if (state === "playing") { e.preventDefault(); if (!e.repeat) press(k); }
+  else if (e.code === "Space" && !e.repeat && !$("start").disabled && !/^(BUTTON|INPUT)$/.test(document.activeElement.tagName)) { e.preventDefault(); start(); }
+});
+addEventListener("keyup", e => { if (KEYS[e.code]) release(KEYS[e.code]); });
+addEventListener("blur", () => { for (const k in held) held[k] = false; steer = new Steering(); if (state === "playing") setState("paused"); });
+document.querySelectorAll(".pad button").forEach(b => {
+  b.addEventListener("pointerdown", e => { e.preventDefault(); if (state === "playing") press(b.dataset.k); });
+  for (const t of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(t, () => release(b.dataset.k));
+});
+$("start").addEventListener("click", start);
+$("slots").addEventListener("input", () => choose(+$("slots").value, rings));
+$("rings").addEventListener("input", () => choose(slots, +$("rings").value));
+$("copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("line").textContent); $("copy").textContent = "Copied"; setTimeout(() => { $("copy").textContent = "Copy line"; }, 1500); }
+  catch (e) { const r = document.createRange(); r.selectNodeContents($("line")); getSelection().removeAllRanges(); getSelection().addRange(r); }
+});
+SIZES.forEach(([s, r, bot, lived, feel], i) => {
+  const b = document.createElement("button"); b.type = "button"; b.id = "size" + i;
+  b.innerHTML = "<canvas></canvas><b>" + (i + 1) + ". " + s + "×" + r + "</b><small>hub " + Math.round(hubOf(s, r) * 100) + "%</small>";
+  b.addEventListener("click", () => choose(s, r)); $("wall").append(b);
+  $("rows").insertAdjacentHTML("beforeend", "<tr id=\"row" + i + "\"><td>" + (i + 1) + "</td><td>" + s + " × " + r + "</td><td>" + Math.round(hubOf(s, r) * 100) + "%</td><td>" + s / 4 + "</td><td>" + bot.toFixed(1) + "</td><td>" + lived + " of 10</td><td>" + feel + "</td></tr>");
+});
+const minis = SIZES.map(([s, r]) => sample(s, r));
+const paintAll = () => { minis.forEach((m, i) => drawBoard($("size" + i).querySelector("canvas"), m, false)); paint(); };
+addEventListener("resize", paintAll);
+choose(48, 12); paintAll();
+</script>

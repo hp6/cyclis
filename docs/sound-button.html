@@ -1,0 +1,120 @@
+<title>Cyclis Sound Button</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&amp;family=Inter:wght@400;500;600&amp;display=swap">
+<style>
+/* Layout: a grid of live corners of the start screen, one for each way to invite the player to turn the sound on.
+   Single dark look on purpose: these are the game's own colors. */
+:root { --ground: #0e1220; --panel: #161c30; --line: #465478; --text: #dfe6f5; --quiet: #94a3c8; --accent: #4dd0e1;
+  --display: "Silkscreen", ui-monospace, monospace; --body: "Inter", system-ui, sans-serif; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { background: var(--ground); color: var(--text); font: 400 15px/1.5 var(--body); }
+.page { max-width: 1120px; margin-inline: auto; padding-block: 24px 48px; display: grid; gap: 20px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, p { margin: 0; }
+h1 { font: 400 26px/1.2 var(--display); text-wrap: balance; }
+h2 { font: 400 17px/1.3 var(--display); }
+.quiet { color: var(--quiet); max-width: 65ch; }
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.card { display: grid; gap: 10px; align-content: start; min-width: 0; }
+.card canvas { width: 100%; aspect-ratio: 16 / 10; display: block; border: 1px solid var(--panel); }
+.card.on canvas { border-color: var(--accent); }
+.foot { display: flex; gap: 12px; align-items: start; justify-content: space-between; }
+.foot > div { min-width: 0; }
+button { font: 600 14px/1 var(--body); color: var(--text); background: var(--panel); border: 1px solid var(--line); padding: 12px 14px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--ground); }
+#status { font-weight: 600; min-height: 1.5em; }
+@media (max-width: 860px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+</style>
+<div class="page">
+  <h1>Cyclis sound button</h1>
+  <p class="quiet">Ways for the button to ask the player to turn the sound on. B0 is how it looks now. The effect stops as soon as the button is used.</p>
+  <div class="grid" id="grid"></div>
+  <p id="status" aria-live="polite"></p>
+</div>
+<script>
+const FONT = { A: "25755", C: "34443", D: "65556", E: "74647", F: "74644", N: "65555", O: "25552", P: "65644", R: "65655", S: "34216", T: "72222", U: "55557" };
+const GOLD = [255, 205, 96], TEXT = [223, 230, 245], FRAME = [70, 84, 125], GROUND = [14, 18, 32], CYAN = [77, 208, 225];
+const rgba = (c, a = 1) => "rgba(" + c.map(Math.round).join(",") + "," + a + ")", mix = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
+const clamp = x => Math.max(0, Math.min(1, x)), U = 3, W = 52 * U, H = 13 * U;
+function text(g, s, cx, cy, color) {
+  const w = (s.length * 4 - 1) * U; g.fillStyle = color; let x = cx - w / 2; const y = cy - 2.5 * U;
+  for (const ch of s) { const f = FONT[ch]; if (f) for (let r = 0; r < 5; r++) for (let b = 0; b < 3; b++) if (+f[r] & (4 >> b)) g.fillRect(x + b * U, y + r * U, U, U); x += 4 * U; }
+}
+function box(g, x, y, frame, fill = GROUND) { g.fillStyle = rgba(frame); g.fillRect(x, y, W, H); g.fillStyle = rgba(fill); g.fillRect(x + 2, y + 2, W - 4, H - 4); }
+// Light that really fades: one thin line for each step away from the button, with round corners.
+function halo(g, x, y, reach, strength, color) {
+  g.lineWidth = 1;
+  for (let d = 0; d < reach; d += 0.25) {
+    g.strokeStyle = rgba(color, 0.42 * strength * Math.exp(-(((d / reach) * 1.9) ** 2)) * (1 - d / reach));
+    g.beginPath(); g.roundRect(x - d, y - d, W + 2 * d, H + 2 * d, d); g.stroke();
+  }
+}
+function outline(g, x, y, d, width, color, a) { g.strokeStyle = rgba(color, a); g.lineWidth = width; g.beginPath(); g.roundRect(x - d, y - d, W + 2 * d, H + 2 * d, d); g.stroke(); }
+// A point at share s of the way around the frame, clockwise from the top left corner.
+function along(x, y, s) {
+  const L = 2 * (W + H); let d = ((s % 1) + 1) % 1 * L;
+  if (d < W) return [x + d, y]; d -= W; if (d < H) return [x + W, y + d]; d -= H; if (d < W) return [x + W - d, y + H]; return [x, y + H - (d - W)];
+}
+const wave = (t, speed) => 0.5 + 0.5 * Math.sin(t * speed);
+const OPTIONS = [
+  ["B0", "Current", "Stacked frames, flat and blocky.", (g, x, y, t) => {
+    const p = wave(t, 3.5); for (let k = 6; k >= 1; k--) { const d = k * U * (0.6 + 0.5 * p); g.fillStyle = rgba([255, 200, 80], (14 + 30 * p) / 255); g.fillRect(x - d, y - d, W + 2 * d, H + 2 * d); }
+    box(g, x, y, mix([170, 130, 50], [255, 224, 140], p)); text(g, "SOUND OFF", x + W / 2, y + H / 2, rgba(TEXT)); }],
+  ["B1", "Soft halo", "A smooth golden light that breathes slowly.", (g, x, y, t) => {
+    const p = wave(t, 2.4); halo(g, x, y, 26 + 10 * p, 0.20 + 0.26 * p, GOLD);
+    box(g, x, y, mix([150, 120, 60], [255, 226, 150], p)); text(g, "SOUND OFF", x + W / 2, y + H / 2, rgba(mix(TEXT, [255, 236, 190], p))); }],
+  ["B2", "Breathing frame", "No halo. Only the frame and the text fade to gold and back.", (g, x, y, t) => {
+    const p = wave(t, 2.6); box(g, x, y, mix(FRAME, GOLD, p), mix(GROUND, [52, 42, 24], p)); outline(g, x, y, 4, 1.5, GOLD, 0.55 * p);
+    text(g, "SOUND OFF", x + W / 2, y + H / 2, rgba(mix(TEXT, [255, 224, 150], p))); }],
+  ["B3", "Ripples", "Thin rings spread from the button and fade, like sound waves.", (g, x, y, t) => {
+    for (let k = 0; k < 3; k++) { const q = (t * 0.55 + k / 3) % 1; outline(g, x, y, 2 + 30 * q, 2, GOLD, 0.75 * (1 - q) ** 1.6); }
+    box(g, x, y, mix(FRAME, GOLD, 0.75)); text(g, "SOUND OFF", x + W / 2, y + H / 2, rgba(TEXT)); }],
+  ["B4", "Running light", "A spark with a tail runs around the frame.", (g, x, y, t) => {
+    box(g, x, y, mix(FRAME, GOLD, 0.2)); text(g, "SOUND OFF", x + W / 2, y + H / 2, rgba(TEXT));
+    for (let k = 60; k >= 0; k--) { const a = (1 - k / 60) ** 2; const [px, py] = along(x + 1, y + 1, t * 0.28 - k * 0.0045); g.fillStyle = rgba(mix(GOLD, [255, 250, 230], a), a * 0.9); const r = 1.2 + 1.6 * a; g.fillRect(px - r, py - r, 2 * r, 2 * r); }
+    const [px, py] = along(x + 1, y + 1, t * 0.28), f = g.createRadialGradient(px, py, 0, px, py, 20); f.addColorStop(0, rgba(GOLD, 0.55)); f.addColorStop(1, rgba(GOLD, 0)); g.fillStyle = f; g.fillRect(px - 20, py - 20, 40, 40); }],
+  ["B5", "Shine", "A soft light sweeps across the button every few seconds.", (g, x, y, t) => {
+    const q = (t % 2.6) / 2.6; box(g, x, y, mix(FRAME, GOLD, 0.45 + 0.4 * Math.exp(-(((q - 0.25) / 0.14) ** 2))));
+    text(g, "SOUND OFF", x + W / 2, y + H / 2, rgba(TEXT));
+    g.save(); g.beginPath(); g.rect(x, y, W, H); g.clip(); const c = x - 50 + (W + 100) * Math.min(1, q * 2), f = g.createLinearGradient(c - 34, 0, c + 34, 14); f.addColorStop(0, rgba(GOLD, 0)); f.addColorStop(0.5, rgba([255, 240, 205], 0.55)); f.addColorStop(1, rgba(GOLD, 0)); g.fillStyle = f; g.fillRect(x, y, W, H); g.restore(); }],
+  ["B6", "Equalizer bars", "Small music bars dance inside the button, as if the sound waits there.", (g, x, y, t) => {
+    const p = wave(t, 2.2); box(g, x, y, mix(FRAME, GOLD, 0.35 + 0.35 * p)); text(g, "SOUND OFF", x + W / 2 - 13, y + H / 2, rgba(TEXT));
+    for (let k = 0; k < 4; k++) { const h = 5 + 18 * clamp(0.5 + 0.5 * Math.sin(t * (4.1 + k * 1.3) + k * 2) * Math.sin(t * 2.3 + k)); g.fillStyle = rgba(mix(GOLD, CYAN, k / 3)); g.fillRect(x + W - 30 + k * 6, y + H - 8 - h, 4, h); } }],
+  ["B7", "Nudge", "The button hops now and then, with a short soft flash.", (g, x, y, t) => {
+    const q = (t % 2.2) / 2.2, hop = q < 0.36 ? Math.abs(Math.sin(q / 0.18 * Math.PI)) * (1 - q / 0.36) : 0, yy = y - 8 * hop;
+    halo(g, x, yy, 22, 0.42 * hop, GOLD); box(g, x, yy, mix(FRAME, GOLD, 0.35 + 0.65 * hop)); text(g, "SOUND OFF", x + W / 2, yy + H / 2, rgba(TEXT)); }],
+  ["B8", "Aurora light", "A soft halo that drifts through the sky's own colors.", (g, x, y, t) => {
+    const stops = [[242, 118, 107], [169, 73, 160], [90, 200, 190], [255, 178, 107]], f = (t * 0.35) % 4, i = Math.floor(f), c = mix(stops[i], stops[(i + 1) % 4], f - i), p = wave(t, 2);
+    halo(g, x, y, 30 + 6 * p, 0.30 + 0.18 * p, c); box(g, x, y, mix(c, [255, 255, 255], 0.25)); text(g, "SOUND OFF", x + W / 2, y + H / 2, rgba(TEXT)); }],
+];
+const $ = id => document.getElementById(id), stars = Array.from({ length: 26 }, (_, i) => [300 * Math.abs(Math.sin(i * 127.1 + 3) * 43758.5 % 1), 190 * Math.abs(Math.sin(i * 311.7 + 7) * 24634.6 % 1), 1 + i % 3 * 0.6]);
+OPTIONS.forEach(([code, name, about], i) => {
+  const c = document.createElement("section"); c.className = "card"; c.setAttribute("aria-label", code + " " + name);
+  c.innerHTML = "<canvas></canvas><div class=\"foot\"><div><h2>" + code + ". " + name + "</h2><p class=\"quiet\">" + about + "</p></div>" + (i ? "<button type=\"button\" aria-pressed=\"false\">Choose</button>" : "") + "</div>";
+  const b = c.querySelector("button");
+  if (b) b.addEventListener("click", () => {
+    document.querySelectorAll(".card").forEach(k => { const o = k.querySelector("button"); k.classList.toggle("on", k === c); if (o) { o.setAttribute("aria-pressed", o === b); o.textContent = o === b ? "Chosen" : "Choose"; } });
+    $("status").textContent = "You chose " + code + ", " + name + ". Tell Claude the code to put it in the game.";
+  });
+  $("grid").append(c);
+});
+const canvases = [...document.querySelectorAll("canvas")], still = matchMedia("(prefers-reduced-motion: reduce)");
+function frame(now) {
+  const t = still.matches ? 0.9 : now / 1000;
+  canvases.forEach((c, i) => {
+    const r = c.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return;
+    const d = devicePixelRatio || 1, w = Math.round(c.clientWidth * d), h = Math.round(c.clientHeight * d); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const g = c.getContext("2d"), k = w / 300, H2 = h / k; g.setTransform(k, 0, 0, k, 0, 0); g.fillStyle = rgba(GROUND); g.fillRect(0, 0, 300, H2);
+    const s = g.createRadialGradient(-20, H2 + 60, 60, -20, H2 + 60, 250); s.addColorStop(0, "#f2766b"); s.addColorStop(0.35, "#a9497f"); s.addColorStop(0.65, "#3c2f70"); s.addColorStop(1, rgba(GROUND, 0)); g.fillStyle = s; g.fillRect(0, 0, 300, H2);
+    g.fillStyle = "rgba(255,244,220,.6)"; for (const [x, y, z] of stars) g.fillRect(x, y, z, z);
+    const x = 300 - W - 34, y = H2 / 2 - 2;
+    box(g, x, y - H - 9, FRAME); text(g, "TOP SCORES", x + W / 2, y - H / 2 - 9, rgba(TEXT));
+    OPTIONS[i][3](g, x, y, t);
+  });
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
