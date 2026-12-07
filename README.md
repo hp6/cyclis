@@ -2,6 +2,8 @@
 
 Cyclis is Tetris on a cycle. The pieces fall from the center to the wall. When a ring is full, the game removes it. When the stack touches the center, the game stops.
 
+The reasons for the design of the game are in [Design decisions](docs/design-decisions.md).
+
 
 
 ![The title screen of Cyclis. A Soviet landscape is around the ring, and a demo game plays inside the ring.](docs/images/title.webp)
@@ -13,17 +15,18 @@ Cyclis is Tetris on a cycle. The pieces fall from the center to the wall. When a
 
 ## Controls
 
-| Action | Keyboard | Mouse | Touch |
-|---|---|---|---|
-| Move counterclockwise or clockwise (hold to move again and again) | Left or Right, A or D | Push in the left third or the right third of the screen | Drag around the ring |
-| Turn the piece | Up, W or X | Push in the top half of the center third, or push the right button | Tap |
-| Soft drop | Down or S | | Move the finger slowly outward and hold it |
-| Hard drop | Space | Push in the bottom half of the center third | Move the finger quickly outward |
-| Pause menu (continue, start again, sound, title screen) | P or Esc | Pause button | Pause button |
-| Sound on or off | M | Sound button | Sound button |
-| Top scores (Left or Right: your scores or the world scores) | T (on the start screen and the game over screen) | Top scores button | Top scores button |
-| Go back to the start screen | Pause menu, or Esc on the game over screen | Title button | Title button |
-| Start, start again | Space or Enter | Push the mouse button | Tap |
+| Action | Keyboard | Touch |
+|---|---|---|
+| Start | Space or Enter | Tap |
+| Move | A D or ← → | Drag around the ring |
+| Turn | W, ↑ or X | Tap |
+| Soft drop | S or ↓ | Slow stroke outward, then hold |
+| Hard drop | Space | Quick stroke outward |
+| Pause | P or Esc | Pause button |
+| Sound | M | Sound button |
+| Top scores | T | Top scores button |
+
+You can also use a mouse. The left and right thirds of the screen move the piece. The center third turns it (top half) or drops it (bottom half).
 
 ## Design
 
