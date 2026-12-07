@@ -2,6 +2,8 @@
 
 Cyclis is a game on a ring, with blocks that fall. The pieces fall from the center to the wall. When a ring is full, the game removes it. When the stack touches the center, the game stops.
 
+**The name.** "Cyclis" comes from the Greek word *kyklos* (κύκλος). *Kyklos* means "circle", "ring" or "wheel", the shape of the board. The name uses the same logic as the name Tetris. Tetris is *tetra* (Greek for "four", the four cells of each piece) plus the *-is* of "tennis". Cyclis is *kyklos* plus the same *-is*.
+
 This README is in ASD-STE100 Simplified Technical English.
 
 ![The title screen of Cyclis. A Soviet landscape is around the ring, and a demo game plays inside the ring.](docs/images/title.webp)
