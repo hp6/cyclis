@@ -4,6 +4,8 @@ This document gives the decisions that set the design of Cyclis, and the reasons
 
 This document is in ASD-STE100 Simplified Technical English.
 
+`tools/make_doc_charts.py` makes the charts in this document.
+
 ## From a launcher to Tetris on a ring
 
 The first concept was a launcher in the center of a ring. The launcher turned, and the player fired pieces at the wall. Thus, the skill was the time of each shot.
@@ -28,6 +30,15 @@ radius(ring) = e^(−ring · 2π / slots)      (as a fraction of the wall radius
 ```
 
 This map keeps all angles the same. Thus, each cell is almost square. When a piece turns, its shape stays the same. Only its size changes. A piece is small at the hub and becomes larger when it falls. The rules and the collision checks do not change. Only the graphics change ([`BoardSize.Radius`](../src/Cyclis.Core/BoardSize.cs)).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="charts/cell-shape-dark.svg">
+  <img src="charts/cell-shape-light.svg" width="720" alt="A line chart of the width of a cell divided by its depth, for each ring of a board of 48 slots and 12 rings. On a plain polar grid, the value is 1.9 at the wall and 0.5 at the hub. On the log-polar grid, the value is 1 at all rings.">
+</picture>
+
+On the 48 × 12 board, a plain polar grid has cells that are 1.9 times wider than their depth at the wall. At the hub, the cells are half as wide as their depth. The log-polar cells are square at all rings.
+
+![A game at level 2. Near the hub, the piece that falls is small. Its ghost at the wall shows the same shape at full size.](images/game.webp)
 
 The disadvantage: the quantity of rings is not free. The quantity of slots and the size of the hub set it:
 
@@ -81,6 +92,8 @@ The first touch controls used three areas of the screen: the left third, the rig
 
 The piece follows the finger. Thus, left and right always agree with the finger. Near the center, a small movement of the finger has less effect. Thus, the piece does not jump. A drag does not drop a piece.
 
+<img src="images/phone.webp" width="240" alt="The title screen on a phone. The help text shows the touch gestures.">
+
 ## Difficulty: a curve toward a human limit
 
 The difficulty curve increases slowly toward the **maximum speed for the top 10% of human players**. The curve does not touch this limit. We measured the limit. We did not estimate it.
@@ -96,7 +109,26 @@ The difficulty curve increases slowly toward the **maximum speed for the top 10%
 
 The simulated player selects a position as well as the demo player of the game. It selects only a position that it can reach in the available time, with a margin. Its key pushes have random time errors. Sometimes it misses a position and must correct it.
 
-**The limit.** The test used fixed speeds. At **14 rings each second**, the top-10% player completed 93% of the games. At 15 rings each second, it completed only 38% of the games. This player selects the position of each piece before the piece appears. At 14 rings each second, a piece moves from the hub to the wall in approximately 0.75 seconds. A player who selects a position only after the piece appears has a limit of approximately 10.
+**The limit.** The first test used fixed speeds. At **14 rings each second**, the top-10% player completed 93% of the games. At 15 rings each second, it completed only 38%. This player selects the position of each piece before the piece appears. At 14 rings each second, a piece moves from the hub to the wall in approximately 0.75 seconds. A player who selected a position only after the piece appeared had a limit of approximately 10.
+
+After this test, the held moves became 1.5 times faster. The chart shows a new test with the current controls, with 96 games at each speed. Now the top-10% player completes 92% of the games at 14 and 82% at 15. Its decrease occurs between 18 and 20. Thus, the current controls make the game easier at each speed. The limit in the game is still 14.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="charts/survival-dark.svg">
+  <img src="charts/survival-light.svg" width="720" alt="A line chart of the games completed at each fixed fall speed, for four simulated players. The top-10% player who plans ahead completes 92% at 14 rings each second and 21% at 20. The average player who decides late completes 38% at 10 and 1% at 15.">
+</picture>
+
+<details>
+<summary>The data in the chart</summary>
+
+| Speed (rings each second) | 8 | 10 | 12 | 13 | 14 | 15 | 16 | 18 | 20 |
+|---|---|---|---|---|---|---|---|---|---|
+| Top 10%, plans ahead | 100% | 100% | 99% | 96% | 92% | 82% | 73% | 62% | 21% |
+| Top 10%, decides late | 100% | 97% | 93% | 82% | 78% | 55% | 56% | 50% | 11% |
+| Average, plans ahead | 98% | 93% | 79% | 74% | 58% | 33% | 31% | 25% | 7% |
+| Average, decides late | 65% | 38% | 16% | 22% | 20% | 1% | 1% | 1% | 0% |
+
+</details>
 
 **The curve.** The speed increases after each ring clear. It does not increase in steps:
 
@@ -105,6 +137,12 @@ speed = 14 · (1.85 / 14) ^ e^(−rings / 16)
 ```
 
 The speed increases slowly at the start, more quickly in the middle, and slowly again near 14 ([`World.SpeedAfter`](../src/Cyclis.Core/World.cs)).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="charts/difficulty-curve-dark.svg">
+  <img src="charts/difficulty-curve-light.svg" width="720" alt="A line chart of the fall speed after each ring for the values 12, 16 and 20. All three start at 1.85 rings each second and increase toward the limit of 14. Value 12 is the fastest, and value 20 is the slowest.">
+</picture>
+
 
 | Rings removed | 0 | 4 | 8 | 12 | 18 | 24 | 36 | 48 | 59 |
 |---|---|---|---|---|---|---|---|---|---|
@@ -118,7 +156,9 @@ The speed increases slowly at the start, more quickly in the middle, and slowly 
 | **16** | **5.9 minutes** | **16.7 minutes** | The selection |
 | 20 | 7.2 minutes | 20.9 minutes | A test for an easier game. Then we changed it to 16. |
 
-These times are for the simulated top-10% player, with 0.8 seconds of thought for each piece. A real player uses more pieces for each ring and needs approximately 30% more time. Thus, a real player needs approximately 8 minutes to 50% of the limit, and 22 minutes to 95%. We think that most games will stop near the middle of the curve. Only very good players will reach the top.
+These times are for the simulated top-10% player, with 0.8 seconds of thought for each piece. They come from the first test, before the held moves became faster. A real player uses more pieces for each ring and needs approximately 30% more time. Thus, a real player needs approximately 8 minutes to 50% of the limit, and 22 minutes to 95%. We think that most games will stop near the middle of the curve. Only very good players will reach the top.
+
+![A game at level 5, after 16 rings. The stack is high, and pieces fall more quickly.](images/game-level-5.webp)
 
 **Levels** change after each 4 rings. The level has no effect on the speed, because the curve sets the speed. The level multiplies the ring bonus. Each piece gives 10 points. A clear of 1, 2, 3 or 4 rings at the same time gives 100, 300, 500 or 800 points. The level multiplies these points.
 
@@ -151,6 +191,8 @@ When a ring is full, the game plays a deep 808 bass drop. A kick drum and a clap
 - There are four versions, for 1, 2, 3 and 4 rings at the same time. A clear of more rings has a longer and stronger sound.
 - The volume is 80%. At 100%, the bass drop, a brick sound and the loud part of the music can clip together.
 
+![A full ring flashes white before the game removes it.](images/ring-clear.webp)
+
 ### Light that agrees with the music
 
 [`tools/make_music_levels.py`](../tools/make_music_levels.py) measures the loudness of 16 frequency bands of the music, 30 times each second. It writes the data to `music/game/music.levels`. The game reads the data for the current time. Thus, the light agrees with the sound, on the desktop and on the web.
@@ -159,6 +201,20 @@ When a ring is full, the game plays a deep 808 bass drop. A kick drum and a clap
 - **The windows** of the buildings on the title screen come on, floor by floor, with their band of the music. When the sound is off, the windows are dark.
 - **The Aurora** in the sky moves with the music. Each star follows its own band.
 - The tool compares each band with its own quiet and loud levels, in a 12-second window. Thus, the quiet start of the track also moves the lights.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="charts/music-light-dark.svg">
+  <img src="charts/music-light-light.svg" width="720" alt="Two line charts with the same time axis. The top chart shows the loudness of the music. For the first 21 seconds, it is approximately −25 to −29 dBFS. Then it increases to approximately −17 to −22 dBFS. The bottom chart shows the mean light level of the 16 bands. It stays between 0.2 and 0.5 for all of the loop.">
+</picture>
+
+The top chart shows that the first 21 seconds of the track are quieter. The bottom chart shows that the light level stays almost the same, because the tool compares each band with its own levels.
+
+<p>
+<img src="images/title-sound-off.webp" width="400" alt="The title screen with the sound off. The windows are dark.">
+<img src="images/title.webp" width="400" alt="The title screen with the sound on. The windows come on with the music, and the glow is brighter.">
+</p>
+
+Left: the sound is off. Right: the sound is on.
 
 ### The sound is off at the start
 
@@ -170,7 +226,9 @@ A browser does not play sound before the player uses the page. Thus, the game st
 - **A Soviet landscape is outside the ring.** It has a cathedral with onion domes, a Kremlin tower, apartment blocks, a TV tower, a factory, birch trees and a Ferris wheel. The buildings stand on the wall and point to the hub, in the same curved space as the game. The demo game plays inside the ring.
 - **The landscape is calm.** We added movement to the clock hands, the crane, the rocket flame, a flag and the trees. Then we removed it, because all of it together was too much. Only the Ferris wheel, the smoke from the chimneys and the windows move.
 - **The moon** is a full moon with its dark areas (the seas). Before, it was a large circle with a smaller circle on it. That shape is an eclipse, not a moon phase.
-- **The font** is Days One, a round font in the style of 1970s sports posters. Some letters have Cyrillic letters that look almost the same: Я for R, И for N, Д for A, Ш for W, and Ц for U. Thus, SOUND OFF shows as SOЦИD OFF. The names of the keys keep their real letters. Thus, the help text shows the correct key to push.
+- **The font** is Days One, a round font in the style of 1970s sports posters. Some letters show as Cyrillic letters that look almost the same. These are Я for R, И for N, Д for A, Ш for W, and Ц for U. Thus, SOUND OFF shows as SOЦИD OFF. The names of the keys keep their real letters. Thus, the help text shows the correct key to push.
+
+![The title screen. The landscape is outside the ring, and the demo game plays inside it.](images/title.webp)
 
 ## World top 10
 
@@ -184,6 +242,8 @@ itch.io has no score service. Thus, the world list is on a small **Cloudflare Wo
 - The quantity of pieces must not be more than approximately 12 hard drops each second.
 
 A careful person can still send a score that is false but possible. But a random number fails these checks. A test plays real games and makes sure that they pass the same checks. Thus, the game and the server stay in agreement. When the score rules change, increase `Tuning.ScoreBoard` and `BOARD` in the server code together. Then a new list starts.
+
+![The world top 10 on the scores screen.](images/world-top-10.webp)
 
 A name has three letters or digits, as on arcade machines. The player can type the name, or use the arrows. The server keeps no accounts and no email addresses. It keeps only a salted hash of each address, for one day. With these hashes, it limits each address to 6 games in 10 minutes.
 
