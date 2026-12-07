@@ -68,8 +68,7 @@ The address of the live server is https://scores.cyclis.workers.dev. The address
 
 ## Credits
 
-- Game: [hp6](https://github.com/hp6)
-- Concept: [Tetris](https://en.wikipedia.org/wiki/Tetris), by Alexey Pajitnov
+- Inspiration: [Tetris](https://en.wikipedia.org/wiki/Tetris), by Alexey Pajitnov
 - Music: ["Phonk Aura" by mondamusic](https://pixabay.com/music/phonk-phonk-phonk-aura-542549/), [Pixabay Content License](https://pixabay.com/service/license-summary/)
 - Vocal removal: [Demucs](https://github.com/facebookresearch/demucs)
 - Font: [Days One by Jovanny Lemonad](https://fonts.google.com/specimen/Days+One), [SIL Open Font License 1.1](fonts/OFL.txt)
