@@ -69,12 +69,20 @@ The first touch controls used three areas of the screen: the left third, the rig
 
 | Gesture | Action |
 |---|---|
-| Drag around the ring | The piece turns through the same angle as the finger. |
+| Drag around the ring | The piece turns in the same direction as the finger, 3 to 7 times as far. |
 | Tap | The piece turns 90 degrees. |
 | Quick stroke outward | Hard drop |
 | Slow stroke outward, then hold | Soft drop |
 
 The piece follows the finger. Thus, left and right always agree with the finger. Near the center, a small movement of the finger has less effect. Thus, the piece does not jump. A drag does not drop a piece.
+
+**Touch speed.** In the first version, the piece turned through the same angle as the finger. On a phone, this was too slow. We did a test of ten options on a phone, in two rounds of five. The selection:
+
+- A slow finger turns the piece 3 times as far as the finger. "Slow" is a quarter turn in 1.2 seconds or more.
+- A fast finger turns the piece 7 times as far. "Fast" is a quarter turn in 0.2 seconds or less.
+- Between these speeds, the multiplier changes smoothly. The game measures the speed of the finger over approximately 0.05 seconds.
+
+Thus, a slow drag is precise, and a quick stroke can move the piece far around the ring.
 
 <img src="images/phone.webp" width="240" alt="The title screen on a phone. The help text shows the touch gestures.">
 
@@ -209,6 +217,7 @@ A browser does not play sound before the player uses the page. Thus, the game st
 - **Bricks** have one color gradient across all of the board. The gradient is light at the hub and dark at the wall. Thus, a piece becomes darker when it falls. The thin line inside each brick has the same curve as the ring. The game draws all of this in code. Thus, the bricks are sharp at all sizes.
 - **A Soviet landscape is outside the ring.** It has a cathedral with onion domes, a Kremlin tower, apartment blocks, a TV tower, a factory, birch trees and a Ferris wheel. The buildings stand on the wall and point to the hub, in the same curved space as the game. The demo game plays inside the ring.
 - **The landscape is calm.** We added movement to the clock hands, the crane, the rocket flame, a flag and the trees. Then we removed it, because all of it together was too much. Only the Ferris wheel, the smoke from the chimneys and the windows move.
+- **Tall screens.** On a phone, the text and the buttons were at the top and bottom edges, far from the ring. Now, on a tall screen, they move in to a band near the ring. The band leaves a gap around the ring, the glow and the towers.
 - **The moon** is a full moon with its dark areas (the seas). Before, it was a large circle with a smaller circle on it. That shape is an eclipse, not a moon phase.
 - **The font** is Days One, a round font in the style of 1970s sports posters. Some letters show as Cyrillic letters that look almost the same. These are Я for R, И for N, Д for A, Ш for W, and Ц for U. Thus, SOUND OFF shows as SOЦИD OFF. The names of the keys keep their real letters. Thus, the help text shows the correct key to push.
 

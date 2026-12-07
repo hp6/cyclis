@@ -367,9 +367,9 @@ public class RulesTests
     }
 
     // Plays one finger stroke through the given places (pixels from the center, 60 places each second, radius 170).
-    static (int Move, int Rotate, int Soft, int Hard) Finger(IEnumerable<(double X, double Y)> places)
+    static (int Move, int Rotate, int Soft, int Hard) Finger(IEnumerable<(double X, double Y)> places, RingDrag.Response? response = null)
     {
-        var drag = new RingDrag(Size.Slots);
+        var drag = new RingDrag(Size.Slots) { Curve = response ?? RingDrag.Exact };
         (int Move, int Rotate, int Soft, int Hard) sum = default;
         void Add(Controls c) => sum = (sum.Move + c.Move, sum.Rotate + (c.Rotate ? 1 : 0), sum.Soft + (c.SoftDrop ? 1 : 0), sum.Hard + (c.HardDrop ? 1 : 0));
         bool first = true;
@@ -417,6 +417,29 @@ public class RulesTests
                 Assert.InRange(f.Move - want, -2.01, 2.01); // the first bit decides what kind of stroke it is
                 Assert.Equal((0, 0, 0), (f.Rotate, f.Soft, f.Hard));
             }
+    }
+
+    [Fact]
+    public void FasterFingersTurnThePieceFurther()
+    {
+        var drag = new RingDrag(Size.Slots);
+        foreach (RingDrag.Response response in new[] { RingDrag.Default, RingDrag.Exact })
+        {
+            drag.Curve = response;
+            Assert.Equal(response.Slow, drag.Gain(0), 6);
+            Assert.Equal(response.Slow, drag.Gain(RingDrag.SlowSpeed), 6);
+            Assert.Equal(response.Fast, drag.Gain(RingDrag.FastSpeed), 6);
+            Assert.Equal(response.Fast, drag.Gain(1000), 6);
+            for (double v = 0; v < 100; v += 1) Assert.True(drag.Gain(v + 1) >= drag.Gain(v));
+        }
+        // The same 90 degree stroke: slowly (2 s) and quickly (0.15 s).
+        foreach (RingDrag.Response r in new[] { RingDrag.Default })
+        {
+            int slow = Finger(Arc(150, 0, 90, 120), r).Move, quick = Finger(Arc(150, 0, 90, 9), r).Move;
+            double finger = 90 / 360.0 * Size.Slots;
+            Assert.InRange(slow, r.Slow * finger - 3, r.Slow * finger + 3);
+            Assert.True(quick > slow + 3, $"response {r.Name}: quick {quick}, slow {slow}");
+        }
     }
 
     [Fact]

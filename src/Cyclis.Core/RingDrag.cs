@@ -3,7 +3,7 @@ using System;
 namespace Cyclis.Core
 {
     /// <summary>
-    /// Plays with one finger: drag around the ring to move by as much as the finger turns, tap to rotate,
+    /// Plays with one finger: drag around the ring to move (further than the finger turns, more so when it is fast), tap to rotate,
     /// flick outward to drop, pull outward and hold to fall faster. All places are pixels from the center of the ring.
     /// </summary>
     public sealed class RingDrag
@@ -15,11 +15,39 @@ namespace Cyclis.Core
 
         enum Stroke { None, Undecided, Turn, Outward }
 
+        /// <summary>How far the piece turns for a turn of the finger: Slow times as far for a slow finger,
+        /// rising smoothly to Fast times as far for a fast one (finger speed in slots per second, from SlowSpeed to FastSpeed).</summary>
+        public readonly struct Response
+        {
+            public readonly string Name;
+            public readonly double Slow, Fast;
+            public Response(string name, double slow, double fast) { Name = name; Slow = slow; Fast = fast; }
+        }
+
+        public const double SlowSpeed = 10, FastSpeed = 60;
+        const double SpeedSmoothing = 0.05; // seconds: one jumpy frame does not change the speed much
+
+        /// <summary>The piece follows the finger exactly.</summary>
+        public static readonly Response Exact = new Response("EXACT", 1, 1);
+
+        /// <summary>Picked on a phone from ten options: 3 times the finger when slow, up to 7 times when fast.</summary>
+        public static readonly Response Default = new Response("DEFAULT", 3, 7);
+
         readonly int _slots;
         Stroke _stroke;
-        double _startX, _startY, _x, _y, _time, _decided, _turn;
+        double _startX, _startY, _x, _y, _time, _decided, _turn, _speed;
 
         public RingDrag(int slots) => _slots = slots;
+
+        public Response Curve { get; set; } = Default;
+
+        /// <summary>Turn of the piece for each turn of the finger, at a finger speed in slots per second.</summary>
+        public double Gain(double speed)
+        {
+            Response r = Curve;
+            double k = Math.Clamp((speed - SlowSpeed) / (FastSpeed - SlowSpeed), 0, 1);
+            return r.Slow + (r.Fast - r.Slow) * k * k * (3 - 2 * k);
+        }
 
         public bool Active => _stroke != Stroke.None;
 
@@ -28,7 +56,7 @@ namespace Cyclis.Core
             _stroke = Stroke.Undecided;
             _startX = _x = x;
             _startY = _y = y;
-            _time = _turn = 0;
+            _time = _turn = _speed = 0;
         }
 
         /// <summary>Forgets the finger: it does nothing more until it is pressed again.</summary>
@@ -52,7 +80,9 @@ namespace Cyclis.Core
                 // The turn of the finger around the center, in slots. Part of a slot is kept for later.
                 double angle = Math.Atan2(_x * y - _y * x, _x * x + _y * y);
                 double near = Math.Min(1, Math.Sqrt(Math.Min(x * x + y * y, _x * _x + _y * _y)) / (NearCenter * radius));
-                _turn += angle * near / (2 * Math.PI) * _slots;
+                double slots = angle * near / (2 * Math.PI) * _slots;
+                if (dt > 0) _speed += (Math.Abs(slots) / dt - _speed) * (1 - Math.Exp(-dt / SpeedSmoothing));
+                _turn += slots * Gain(_speed);
                 int move = (int)Math.Round(_turn);
                 _turn -= move;
                 controls.Move += move;

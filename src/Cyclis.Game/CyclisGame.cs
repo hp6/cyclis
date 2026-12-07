@@ -195,11 +195,27 @@ namespace Cyclis.Game
             return (float)Math.Max(1, Math.Max(large, Math.Min(Math.Ceiling(2 * Density), fits)));
         }
 
-        /// <summary>Where text and buttons go: not at the far ends of a very wide screen.</summary>
-        static Rectangle Area(Viewport view)
+        /// <summary>The whole height, but not the far ends of a very wide screen. The board size comes from this.</summary>
+        static Rectangle FullArea(Viewport view)
         {
             int width = Math.Min(view.Width, (int)(view.Height * 2.1f));
             return new Rectangle((view.Width - width) / 2, 0, width, view.Height);
+        }
+
+        /// <summary>
+        /// Where text and buttons go. On a tall screen (a phone upright) they move in from the top and bottom edges,
+        /// to a band just large enough for them above and below the board and what is drawn around it.
+        /// </summary>
+        Rectangle Area(Viewport view)
+        {
+            Rectangle full = FullArea(view);
+            if (_radius <= 0) return full;
+            float u = _unit, around = _title ? 1.75f : 1 + RingGlow.Reach; // the tallest towers, or the glow
+            int buttons = !_title && World.Phase == Phase.GameOver ? 3 : 2;
+            float blocks = Math.Max(Math.Max(35, 27), Math.Max(Help.Length * 8, buttons * ButtonHeight(13, u) + (buttons - 1) * 3));
+            float half = _radius * around + 4 * u + 4 * u + blocks * u; // board, a gap, the edge margin, the tallest corner block
+            int top = (int)Math.Max(0, _center.Y - half), bottom = (int)Math.Min(view.Height, _center.Y + half);
+            return new Rectangle(full.X, top, full.Width, bottom - top);
         }
 
         /// <summary>Height of a button in units, never less than a fingertip on touch screens.</summary>
@@ -238,7 +254,7 @@ namespace Cyclis.Game
         float Radius(Viewport view)
         {
             float side = Math.Min(view.Width, view.Height), u = _unit, m = 4 * u;
-            Rectangle area = Area(view);
+            Rectangle area = FullArea(view);
             float wide = m + ButtonWidth * u, two = m + (2 * ButtonHeight(13, u) + 3) * u;
             if (_title)
             {
@@ -271,7 +287,7 @@ namespace Cyclis.Game
             const int W = ButtonWidth;
             int H = ButtonHeight(13, u);
             int right = area.Right - edge - W * u;
-            int Bottom(int n) => view.Height - edge - n * H * u - (n - 1) * gap;
+            int Bottom(int n) => area.Bottom - edge - n * H * u - (n - 1) * gap;
 
             if (_showScores)
             {
@@ -306,7 +322,7 @@ namespace Cyclis.Game
                 Column((view.Width - w) / 2, top, w, h,
                     (Action.Resume, "RESUME"), (Action.Restart, "RESTART"), (Action.Sound, sound), (Action.Title, "BACK TO TITLE"));
             }
-            else if (_title) Column(right, edge, W * u, H * u, (Action.Scores, "TOP SCORES"), (Action.Sound, sound));
+            else if (_title) Column(right, area.Y + edge, W * u, H * u, (Action.Scores, "TOP SCORES"), (Action.Sound, sound));
             else if (World.Phase == Phase.GameOver)
                 Column(right, Bottom(3), W * u, H * u, (Action.Scores, "TOP SCORES"), (Action.Sound, sound), (Action.Title, "TITLE"));
             else Column(right, Bottom(2), W * u, H * u, (Action.Pause, "PAUSE"), (Action.Sound, sound));
@@ -710,12 +726,12 @@ namespace Cyclis.Game
 
             float edge = 4 * _unit;
             Rectangle area = Area(view);
-            _shapes.Text("CYCLIS", area.X + edge, edge, 3 * _unit, new Color(229, 56, 59));
+            _shapes.Text("CYCLIS", area.X + edge, area.Y + edge, 3 * _unit, new Color(229, 56, 59));
             Color blink = time % 1.2f < 0.8f ? TextColor : new Color(130, 145, 185);
             void Prompt(string text, float y) =>
                 _shapes.Text(text, area.Right - edge - ShapeBatch.TextWidth(text, 1.5f * _unit), y, 1.5f * _unit, blink);
-            Prompt("SPACE", view.Height - edge - 19 * _unit);
-            Prompt("OR TAP", view.Height - edge - 8 * _unit);
+            Prompt("SPACE", area.Bottom - edge - 19 * _unit);
+            Prompt("OR TAP", area.Bottom - edge - 8 * _unit);
 
             // Controls in the free corners.
             float m = 4 * _unit;
@@ -725,7 +741,7 @@ namespace Cyclis.Game
             float column = HelpColumn(_unit);
             for (int i = 0; i < help.Length; i++)
             {
-                float y = view.Height - m - (help.Length - i) * 8 * _unit;
+                float y = area.Bottom - m - (help.Length - i) * 8 * _unit;
                 _shapes.Text(help[i].Name, area.X + m, y, _unit, quiet);
                 _shapes.Text(help[i].How, area.X + m + column, y, _unit, quiet, look: !keys);
             }
@@ -772,16 +788,17 @@ namespace Cyclis.Game
                 _shapes.Text(name, area.X + m, y, _unit, new Color(130, 145, 185));
                 _shapes.Text(value.ToString(), area.X + m, y + 7 * _unit, 1.5f * _unit, TextColor);
             }
-            Label("SCORE", World.Score, m);
-            Label("LEVEL", World.Level, m + 20 * _unit);
+            float top = area.Y + m;
+            Label("SCORE", World.Score, top);
+            Label("LEVEL", World.Level, top + 20 * _unit);
             // Corners only: the board circle leaves them free.
-            Label("RINGS", World.RingsCleared, view.Height - m - 35 * _unit);
-            Label("BEST", Math.Max(_scores.Best, World.Score), view.Height - m - 15 * _unit);
+            Label("RINGS", World.RingsCleared, area.Bottom - m - 35 * _unit);
+            Label("BEST", Math.Max(_scores.Best, World.Score), area.Bottom - m - 15 * _unit);
 
             float nextX = area.Right - m - 24 * _unit;
-            _shapes.Text("NEXT", nextX, m, _unit, new Color(130, 145, 185));
+            _shapes.Text("NEXT", nextX, top, _unit, new Color(130, 145, 185));
             foreach (Cell c in World.Next.Cells)
-                _shapes.Rect(nextX + c.X * 6 * _unit, m + (8 + c.Y * 6) * _unit, 6 * _unit - 1, 6 * _unit - 1, PieceColors[World.Next.Kind]);
+                _shapes.Rect(nextX + c.X * 6 * _unit, top + (8 + c.Y * 6) * _unit, 6 * _unit - 1, 6 * _unit - 1, PieceColors[World.Next.Kind]);
 
             if (World.Phase == Phase.GameOver && !_naming && !_showScores) // its place follows the buttons, which those screens change
             {
