@@ -68,23 +68,14 @@ The address of the live server is https://scores.cyclis.workers.dev. The address
 
 ## Credits
 
-**Game.** hp6 made Cyclis. The concept comes from Tetris, by Alexey Pajitnov.
+- Game: [hp6](https://github.com/hp6)
+- Concept: [Tetris](https://en.wikipedia.org/wiki/Tetris), by Alexey Pajitnov
+- Music: ["Phonk Aura" by mondamusic](https://pixabay.com/music/phonk-phonk-phonk-aura-542549/), [Pixabay Content License](https://pixabay.com/service/license-summary/)
+- Vocal removal: [Demucs](https://github.com/facebookresearch/demucs)
+- Font: [Days One by Jovanny Lemonad](https://fonts.google.com/specimen/Days+One), [SIL Open Font License 1.1](fonts/OFL.txt)
+- Desktop engine: [MonoGame](https://monogame.net)
+- Web engine: [KNI by nkast](https://github.com/kniEngine/kni)
+- World top 10: [Cloudflare Workers and D1](https://developers.cloudflare.com/workers/)
+- Reaction times: Woods et al. 2015, [simple reaction](https://www.frontiersin.org/journals/human-neuroscience/articles/10.3389/fnhum.2015.00131/full) and [choice reaction](https://www.frontiersin.org/journals/human-neuroscience/articles/10.3389/fnhum.2015.00193/full)
 
-**Music.** The music is "Phonk Aura" by mondamusic, from [Pixabay](https://pixabay.com/music/phonk-phonk-phonk-aura-542549/). `tools/make_music.py` changed it to an 8-bit version with no vocals. The brick sounds and the kick drum and clap in the ring clear sound come from this track.
-
-**Sound tools.** Demucs divided the track into drums, bass and other sounds. The tools in `tools/` made the other parts of the ring clear sound.
-
-**Font.** Days One, by Jovanny Lemonad (http://www.jovanny.ru). The license is the SIL Open Font License 1.1 (`fonts/OFL.txt`).
-
-**Engines and services.**
-
-- [MonoGame](https://monogame.net): the desktop version.
-- [KNI](https://github.com/kniEngine/kni), by nkast: the web version, on Blazor WebAssembly (.NET).
-- [Cloudflare Workers and D1](https://developers.cloudflare.com/workers/): the world top 10.
-
-**Research.** The difficulty simulation uses the reaction times from two studies by Woods et al. (2015):
-
-- [Simple reaction time](https://www.frontiersin.org/journals/human-neuroscience/articles/10.3389/fnhum.2015.00131/full)
-- [Choice reaction time](https://www.frontiersin.org/journals/human-neuroscience/articles/10.3389/fnhum.2015.00193/full)
-
-**Licenses.** The MIT license in `LICENSE` applies to the code. It does not apply to the music, or to the sounds that come from the music. These keep the license of the original track, the [Pixabay Content License](https://pixabay.com/service/license-summary/). The font keeps its own license.
+The [MIT license](LICENSE) applies to the code only. The music and the sounds from the music keep the Pixabay Content License.
