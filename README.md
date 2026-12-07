@@ -1,46 +1,90 @@
 # Cyclis
 
-A falling-block game on a ring: pieces fall from the center to the wall. Fill a whole ring to clear it. If the stack reaches the center, the game is over.
+Cyclis is a game on a ring, with blocks that fall. The pieces fall from the center to the wall. When a ring is full, the game removes it. When the stack touches the center, the game stops.
+
+This README is in ASD-STE100 Simplified Technical English.
+
+## Controls
 
 | Action | Keyboard | Mouse | Touch |
 |---|---|---|---|
-| Move counterclockwise / clockwise (hold to repeat) | Left / Right or A / D | Left / right third of the screen | Drag around the ring |
-| Rotate | Up, W or X | Middle third, top half (or right click) | Tap |
-| Soft drop | Down or S | | Pull outward and hold |
-| Hard drop | Space | Middle third, bottom half | Flick outward |
-| Pause menu (resume, restart, sound, back to title) | P or Esc | Pause button | Pause button |
-| Sound on / off | M | Sound button | Sound button |
-| Top scores (Left / Right: mine or the world's) | T (start and game over screens) | Top scores button | Top scores button |
-| Back to the start screen | Pause menu, or Esc on the game over screen | Title button | Title button |
-| Start, restart | Space or Enter | Click | Tap |
+| Move counterclockwise or clockwise (hold to move again and again) | Left or Right, A or D | Push in the left third or the right third of the screen | Drag around the ring |
+| Turn the piece | Up, W or X | Push in the top half of the center third, or push the right button | Tap |
+| Soft drop | Down or S | | Move the finger slowly outward and hold it |
+| Hard drop | Space | Push in the bottom half of the center third | Move the finger quickly outward |
+| Pause menu (continue, start again, sound, title screen) | P or Esc | Pause button | Pause button |
+| Sound on or off | M | Sound button | Sound button |
+| Top scores (Left or Right: your scores or the world scores) | T (on the start screen and the game over screen) | Top scores button | Top scores button |
+| Go back to the start screen | Pause menu, or Esc on the game over screen | Title button | Title button |
+| Start, start again | Space or Enter | Push the mouse button | Tap |
 
-The reasons for the design of the game (the space of the ring, the controls, the difficulty curve, the music and the sound) are in [docs/design-decisions.md](docs/design-decisions.md).
+## Design
 
-The title screen shows a landscape around the ring (`RingLandscape.cs`, drawn in code) and a demo game inside it (`DemoPlayer.cs`).
+The reasons for the design of the game are in [docs/design-decisions.md](docs/design-decisions.md). Examples are the space of the ring, the controls, the difficulty curve, the music and the sound.
 
-Music: `music/game` (made by `tools/make_music.py`, variant 3, voices removed); the web copy is `src/Cyclis.Web/wwwroot/music.mp3`.
-The glow around the ring moves with `music/game/music.levels` (made by `tools/make_music_levels.py`; make it again when the music changes).
-Brick sounds: `sounds/brick` (one for each color, cut from the music by `tools/make_music_sfx.py`, set 4).
-Ring clear sound: `sounds/clear` (option 7, Bass drop, with a kick and clap from the music; `1.wav` to `4.wav` for one to four rings at once, played at 80% volume). All ten options are in `sounds/clear-variations`, made by `tools/make_clear_sounds.py music/stems sounds/clear-variations`.
-Font: Days One (`fonts/DaysOne-Regular.ttf`, SIL Open Font License in `fonts/OFL.txt`), with Cyrillic look-alike letters (Я for R, И for N, Д for A, Ш for W, Ц for U; key names keep their real letters). `tools/make_font.py fonts/DaysOne-Regular.ttf fonts/days-one.font` draws its letters onto the sheet the game embeds; run it again after changing the font or the letters it covers.
+## Parts of the game
 
-World top 10: a game that makes the world list asks for a three-letter name (typed, or the arrows) and sends it to the score server in `server/` (Cloudflare Worker and D1, see `server/README.md`). The live server is https://scores.cyclis.workers.dev (`WorldScores.Address`; null there keeps only local scores).
+**Title screen.** The title screen shows a landscape around the ring and a demo game inside the ring. The code draws the landscape (`RingLandscape.cs`). The demo player is `DemoPlayer.cs`.
 
-Difficulty: the fall speed follows `World.SpeedAfter`, set in `Tuning.cs`. `tools/DifficultySim` measures it with simulated players.
+**Music.** The music is in `music/game`. `tools/make_music.py` made it. It is version 3, with no vocals. The web version uses a copy, `src/Cyclis.Web/wwwroot/music.mp3`.
+
+**Glow.** The glow around the ring moves with the data in `music/game/music.levels`. `tools/make_music_levels.py` makes this file. When you change the music, make the file again.
+
+**Brick sounds.** The brick sounds are in `sounds/brick`, one sound for each color. `tools/make_music_sfx.py` cut them from the music. They are set 4.
+
+**Ring clear sound.** The ring clear sound is in `sounds/clear`. It is option 7, the bass drop, with a kick drum and a clap from the music. The files `1.wav` to `4.wav` are for a clear of 1 to 4 rings at the same time. The game plays them at 80% volume. The ten options are in `sounds/clear-variations`. To make them again, use this command:
+
+    tools/make_clear_sounds.py music/stems sounds/clear-variations
+
+**Font.** The font is Days One (`fonts/DaysOne-Regular.ttf`). Its license is the SIL Open Font License, in `fonts/OFL.txt`. Some letters show as Cyrillic letters that look almost the same: Я for R, И for N, Д for A, Ш for W, and Ц for U. The names of the keys keep their real letters. The game uses a sheet with an image of each letter. To make the sheet, use this command:
+
+    tools/make_font.py fonts/DaysOne-Regular.ttf fonts/days-one.font
+
+When you change the font or its letters, make the sheet again.
+
+**World top 10.** If a game is good enough for the world list, the game asks for a name of three letters. The player can type the name or use the arrows. Then the game sends the score to the score server in `server/`. The server is a Cloudflare Worker with a D1 database. For more data, refer to `server/README.md`.
+
+The address of the live server is https://scores.cyclis.workers.dev. The address is in `WorldScores.Address`. If you set this value to null, the game keeps only the local scores.
+
+**Difficulty.** The fall speed follows `World.SpeedAfter`. Its values are in `Tuning.cs`. `tools/DifficultySim` measures the difficulty with simulated players.
 
 ## Commands
 
-    dotnet run --project src/Cyclis.Desktop      # desktop (MonoGame)
-    dotnet run --project src/Cyclis.Web          # web (KNI), http://localhost:5259
-    dotnet test tests/Cyclis.Tests
+    dotnet run --project src/Cyclis.Desktop      # desktop version (MonoGame)
+    dotnet run --project src/Cyclis.Web          # web version (KNI), at http://localhost:5259
+    dotnet test tests/Cyclis.Tests               # tests
     dotnet publish src/Cyclis.Web -c Release -o publish/web   # static files in publish/web/wwwroot
 
 ## Layout
 
-- `src/Cyclis.Core`: rules, no graphics. All gameplay numbers are in `Tuning.cs`.
-- `src/Cyclis.Game`: shared drawing and input source, compiled by both hosts.
-  Rings are log-polar (`RingRadius`), so pieces keep their shape; slots and rings together set the hub size. The size is `Tuning.Board` (48 x 12).
-- `src/Cyclis.Desktop`, `src/Cyclis.Web`: the hosts.
+- `src/Cyclis.Core`: the rules, with no graphics. All the numbers that control the game are in `Tuning.cs`.
+- `src/Cyclis.Game`: the shared source files for the graphics and the input. The desktop version and the web version compile them.
+  - The rings are log-polar (`RingRadius`). Thus, the pieces keep their shape.
+  - The quantity of slots and rings sets the size of the hub. The size of the board is `Tuning.Board` (48 × 12).
+- `src/Cyclis.Desktop`, `src/Cyclis.Web`: the desktop version and the web version.
 - `server`: the world top 10 (JavaScript, Cloudflare Workers).
 
-Do not set `PreferMultiSampling`: the desktop game then fails to create a graphics device on the development machine.
+**Caution:** Do not set `PreferMultiSampling`. If you set it, the desktop game cannot make a graphics device on the development computer.
+
+## Credits
+
+**Game.** hp6 made Cyclis. The concept comes from Tetris, by Alexey Pajitnov.
+
+**Music.** The music is "Phonk Aura" by mondamusic, from [Pixabay](https://pixabay.com/music/phonk-phonk-phonk-aura-542549/). `tools/make_music.py` changed it to an 8-bit version with no vocals. The brick sounds and the kick drum and clap in the ring clear sound come from this track.
+
+**Sound tools.** Demucs divided the track into drums, bass and other sounds. The tools in `tools/` made the other parts of the ring clear sound.
+
+**Font.** Days One, by Jovanny Lemonad (http://www.jovanny.ru). The license is the SIL Open Font License 1.1 (`fonts/OFL.txt`).
+
+**Engines and services.**
+
+- [MonoGame](https://monogame.net): the desktop version.
+- [KNI](https://github.com/kniEngine/kni), by nkast: the web version, on Blazor WebAssembly (.NET).
+- [Cloudflare Workers and D1](https://developers.cloudflare.com/workers/): the world top 10.
+
+**Research.** The difficulty simulation uses the reaction times from two studies by Woods et al. (2015):
+
+- [Simple reaction time](https://www.frontiersin.org/journals/human-neuroscience/articles/10.3389/fnhum.2015.00131/full)
+- [Choice reaction time](https://www.frontiersin.org/journals/human-neuroscience/articles/10.3389/fnhum.2015.00193/full)
+
+**Licenses.** The MIT license in `LICENSE` applies to the code. It does not apply to the music, or to the sounds that come from the music. These keep the license of the original track, the [Pixabay Content License](https://pixabay.com/service/license-summary/). The font keeps its own license.
