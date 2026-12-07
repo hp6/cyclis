@@ -1,0 +1,192 @@
+# Cyclis: design decisions
+
+This document gives the decisions that set the design of Cyclis, and the reasons for them. Each section gives the selection, the alternatives, and the data. The numbers that control the game are in [`Tuning.cs`](../src/Cyclis.Core/Tuning.cs).
+
+This document is in ASD-STE100 Simplified Technical English.
+
+## From a launcher to Tetris on a ring
+
+The first concept was a launcher in the center of a ring. The launcher turned, and the player fired pieces at the wall. Thus, the skill was the time of each shot.
+
+Direct control of each piece, as in Tetris, gives the player more control than timed shots. Thus, the launcher was removed. Cyclis is Tetris on a ring:
+
+- A piece starts at the **hub** and falls **outward**, toward the wall.
+- The player moves the piece around the ring and turns it, as in Tetris.
+- When a ring is full, the game removes it. All the cells inside that ring move outward.
+- The game stops when the stack touches the hub.
+
+The **name** uses the same logic as the name Tetris. Tetris is *tetra* (Greek for "four") plus the *-is* of "tennis". *Kyklos* (Greek for "circle") plus *-is* gives **Cyclis**. The name also keeps the trademark "Tetris" out of the title.
+
+## The space: a log-polar board
+
+On a usual polar grid, all the rings have the same depth. But the cells become wider near the wall. At the wall, a cell was approximately five times wider than its depth. A turn of a piece changes its width into its depth. Thus, the pieces changed their shape when they turned.
+
+A **log-polar** grid corrects this problem. Each ring is thinner than the ring outside it, by a constant factor:
+
+```
+radius(ring) = e^(−ring · 2π / slots)      (as a fraction of the wall radius)
+```
+
+This map keeps all angles the same. Thus, each cell is almost square. When a piece turns, its shape stays the same. Only its size changes. A piece is small at the hub and becomes larger when it falls. The rules and the collision checks do not change. Only the graphics change ([`BoardSize.Radius`](../src/Cyclis.Core/BoardSize.cs)).
+
+The disadvantage: the quantity of rings is not free. The quantity of slots and the size of the hub set it:
+
+```
+rings ≈ slots / 2π · ln(1 / hub)
+```
+
+We did a test of nine board sizes, from 18 × 6 to 60 × 22. The comparison page is [`board-sizes.html`](board-sizes.html). The selected size is **48 slots × 12 rings**:
+
+| Property | 48 × 12 |
+|---|---|
+| Hub | e^(−π/2), approximately **21%** of the radius. New pieces are sufficiently large to see clearly. |
+| Minimum pieces for one ring | 12 (48 cells ÷ 4) |
+| Comparison with 48 × 17 | The circle is the same, but it has five fewer small rings near the hub. |
+
+Small boards, for example 24 × 6 and 18 × 6, had many ring clears. But they became full too quickly. On these boards, a simple bot lost most of its games.
+
+**Other decisions about the space:**
+
+- A new piece starts at the **angle of the last piece**, not at a fixed position. Thus, the player does not move each piece back from the top.
+- When a piece touches the stack, the player has 0.5 seconds to move it. The maximum is 15 resets of this time. Thus, the player cannot stop the game.
+- If a piece turns into a narrow space, the game moves it 1 or 2 slots to the side.
+- The pieces come from a random set of all seven shapes. Thus, a long time without one shape cannot occur.
+
+## Controls
+
+### Keys: Right is always clockwise
+
+On a circle, "right" on the screen is clockwise at the top of the ring. At the bottom of the ring, it is counterclockwise. We made and did a test of three solutions:
+
+1. **The keys follow the screen.** After a short pause or a new piece, the Right key moved the piece to the right on the screen. A player moved a piece around a side, dropped it, and pushed Right again. Then the new piece moved in the opposite direction. On a circle, no time rule can prevent this problem.
+2. **The board turns.** The board turns to keep the piece at the bottom. The keys always agree with the screen. But all of the board moves, and this movement can cause dizziness.
+3. **Fixed keys.** Right (or D) is always clockwise. Left (or A) is always counterclockwise. At the bottom of the ring, Right moves the piece to the left on the screen. But the result is always the same.
+
+The selection is **fixed keys**. The code in [`Steering.cs`](../src/Cyclis.Core/Steering.cs) has no memory and no time rules. Thus, it cannot reverse a key.
+
+A different reversal came from the overlap of two fingers. The player pushed Right while Left was down, and then released Right first. Then the piece moved one step back. Now the game waits 0.17 seconds (`MoveReturn`) before it moves back to a key that the player still holds. A test pushes random keys that overlap. The test fails if a piece moves one step back.
+
+A key that the player holds moves the piece quickly. The piece waits 0.11 seconds, and then moves 50 slots each second. One full turn around the ring takes approximately 1 second.
+
+### Touch: drag around the ring
+
+The first touch controls used three areas of the screen: the left third, the right third, and the center. The turn control and the drop control were adjacent. Also, at the bottom of the ring, left and right were in the opposite direction. The touch controls now use the circle ([`RingDrag.cs`](../src/Cyclis.Core/RingDrag.cs)):
+
+| Gesture | Action |
+|---|---|
+| Drag around the ring | The piece turns through the same angle as the finger. |
+| Tap | The piece turns 90 degrees. |
+| Quick stroke outward | Hard drop |
+| Slow stroke outward, then hold | Soft drop |
+
+The piece follows the finger. Thus, left and right always agree with the finger. Near the center, a small movement of the finger has less effect. Thus, the piece does not jump. A drag does not drop a piece.
+
+## Difficulty: a curve toward a human limit
+
+The difficulty curve increases slowly toward the **maximum speed for the top 10% of human players**. The curve does not touch this limit. We measured the limit. We did not estimate it.
+
+**The human model.** [`tools/DifficultySim`](../tools/DifficultySim/Program.cs) is a simulated player with human limits. The simulated player uses the real rules of the game.
+
+| Limit | Average | Top 10% | Source |
+|---|---|---|---|
+| Simple reaction | 231 ms | **196 ms** | Woods et al. 2015, 1,469 adults |
+| Reaction with a choice | 472 ms | 397 ms | Woods et al. 2015, ages 18 to 24 |
+| Variation from one key push to the next | 40 ms | 40 ms | Woods et al. 2015 |
+| Key pushes each second | Approximately 6 | Approximately 8 | We did not measure this value. A change from 6 to 10 had almost no effect on the result. |
+
+The simulated player selects a position as well as the demo player of the game. It selects only a position that it can reach in the available time, with a margin. Its key pushes have random time errors. Sometimes it misses a position and must correct it.
+
+**The limit.** The test used fixed speeds. At **14 rings each second**, the top-10% player completed 93% of the games. At 15 rings each second, it completed only 38% of the games. This player selects the position of each piece before the piece appears. At 14 rings each second, a piece moves from the hub to the wall in approximately 0.75 seconds. A player who selects a position only after the piece appears has a limit of approximately 10.
+
+**The curve.** The speed increases after each ring clear. It does not increase in steps:
+
+```
+speed = 14 · (1.85 / 14) ^ e^(−rings / 16)
+```
+
+The speed increases slowly at the start, more quickly in the middle, and slowly again near 14 ([`World.SpeedAfter`](../src/Cyclis.Core/World.cs)).
+
+| Rings removed | 0 | 4 | 8 | 12 | 18 | 24 | 36 | 48 | 59 |
+|---|---|---|---|---|---|---|---|---|---|
+| Speed (rings each second) | 1.9 | 2.9 | 4.1 | 5.4 | 7.3 (50%) | 8.9 | 11.3 | 12.7 (90%) | 13.3 (95%) |
+
+**The reason for 16.** The last number in the formula sets the rate of increase.
+
+| Value | Time to 50% of the limit | Time to 95% of the limit | Result |
+|---|---|---|---|
+| 12 | 4.3 minutes | 12.8 minutes | The first value |
+| **16** | **5.9 minutes** | **16.7 minutes** | The selection |
+| 20 | 7.2 minutes | 20.9 minutes | A test for an easier game. Then we changed it to 16. |
+
+These times are for the simulated top-10% player, with 0.8 seconds of thought for each piece. A real player uses more pieces for each ring and needs approximately 30% more time. Thus, a real player needs approximately 8 minutes to 50% of the limit, and 22 minutes to 95%. We think that most games will stop near the middle of the curve. Only very good players will reach the top.
+
+**Levels** change after each 4 rings. The level has no effect on the speed, because the curve sets the speed. The level multiplies the ring bonus. Each piece gives 10 points. A clear of 1, 2, 3 or 4 rings at the same time gives 100, 300, 500 or 800 points. The level multiplies these points.
+
+## Music and sound
+
+### How the music agrees with the game
+
+The background music is a phonk track by mondamusic (*Phonk Aura*). [`tools/make_music.py`](../tools/make_music.py) made ten versions of it. Examples are "slowed", "lo-fi tape", 8-bit chip versions, and "Soviet radio". The comparison page is [`music.html`](music.html), and the files are in [`music/`](music/).
+
+- **The loop agrees with the beat.** The tool finds the tempo (89 BPM) and cuts exactly 32 full bars. Thus, the rhythm does not break at the loop point. A fade of 4 ms removes the click at the loop point.
+- **The vocals are removed.** Demucs divided the track into drums, bass and the other sounds. All the versions use only the drums, the bass and the synthesizers.
+- **The music is quieter than the original.** The level of each version is −19 LUFS. Thus, the brick sounds are easy to hear.
+- **The selection is version 3, *Crushed 8-bit*.** It is the real recording at 11 kHz and 5 bits. Thus, it keeps the original rhythm, but it sounds like an old game console.
+
+### Brick sounds from the music
+
+The first brick sound was a wood block. The sound came from a recording, with a different pitch for each color. It did not agree with the 8-bit music. Thus, the brick sounds now come **from the music** ([`tools/make_music_sfx.py`](../tools/make_music_sfx.py)):
+
+- The tool cuts seven drum hits from the drum track. It selects the hits that are the most different from each other.
+- The hits go from dull to bright. Yellow has the dullest hit, and cyan has the brightest hit. Thus, the sound tells the player which piece landed.
+- The hits have **the same 11 kHz, 5-bit effect** as the music. Thus, they sound like a part of the music.
+
+We compared ten sets of sounds with the music. The selection is set 4, the drum kit.
+
+### The ring clear: a bass drop in the key of the music
+
+When a ring is full, the game plays a deep 808 bass drop. A kick drum and a clap from the music are in it ([`tools/make_clear_sounds.py`](../tools/make_clear_sounds.py)):
+
+- The pitch of each sound agrees with the key of the music, **D♯ minor**. The pitch also agrees with the recording, which is approximately 4 cents flat.
+- There are four versions, for 1, 2, 3 and 4 rings at the same time. A clear of more rings has a longer and stronger sound.
+- The volume is 80%. At 100%, the bass drop, a brick sound and the loud part of the music can clip together.
+
+### Light that agrees with the music
+
+[`tools/make_music_levels.py`](../tools/make_music_levels.py) measures the loudness of 16 frequency bands of the music, 30 times each second. It writes the data to `music/game/music.levels`. The game reads the data for the current time. Thus, the light agrees with the sound, on the desktop and on the web.
+
+- **The glow of the ring** ([`RingGlow.cs`](../src/Cyclis.Game/RingGlow.cs)) has the colors of the bricks near the wall. It changes like an equalizer: the bass is at the bottom, and the high sounds are at the top.
+- **The windows** of the buildings on the title screen come on, floor by floor, with their band of the music. When the sound is off, the windows are dark.
+- **The Aurora** in the sky moves with the music. Each star follows its own band.
+- The tool compares each band with its own quiet and loud levels, in a 12-second window. Thus, the quiet start of the track also moves the lights.
+
+### The sound is off at the start
+
+A browser does not play sound before the player uses the page. Thus, the game starts with no sound. The game does not show a "click to enter" screen. Instead, the sound button flashes gold and jumps at intervals until the player uses it. When the player sets the sound to on, the music starts from the start of the track.
+
+## Appearance
+
+- **Bricks** have one color gradient across all of the board. The gradient is light at the hub and dark at the wall. Thus, a piece becomes darker when it falls. The thin line inside each brick has the same curve as the ring. The game draws all of this in code. Thus, the bricks are sharp at all sizes.
+- **A Soviet landscape is outside the ring.** It has a cathedral with onion domes, a Kremlin tower, apartment blocks, a TV tower, a factory, birch trees and a Ferris wheel. The buildings stand on the wall and point to the hub, in the same curved space as the game. The demo game plays inside the ring.
+- **The landscape is calm.** We added movement to the clock hands, the crane, the rocket flame, a flag and the trees. Then we removed it, because all of it together was too much. Only the Ferris wheel, the smoke from the chimneys and the windows move.
+- **The moon** is a full moon with its dark areas (the seas). Before, it was a large circle with a smaller circle on it. That shape is an eclipse, not a moon phase.
+- **The font** is Days One, a round font in the style of 1970s sports posters. Some letters have Cyrillic letters that look almost the same: Я for R, И for N, Д for A, Ш for W, and Ц for U. Thus, SOUND OFF shows as SOЦИD OFF. The names of the keys keep their real letters. Thus, the help text shows the correct key to push.
+
+## World top 10
+
+itch.io has no score service. Thus, the world list is on a small **Cloudflare Worker** with a D1 (SQLite) database ([`server/`](../server/README.md)). At this size, the service costs nothing. It has no server to maintain. It can send the headers that the game frame on itch.io must have.
+
+**The cheat check is not complete.** The best check plays each game again. The rules give the same score from the same seed and the same inputs. But a Worker uses JavaScript. Thus, a replay check must have a JavaScript copy of the rules. Now the server only rejects scores that **the rules cannot give**:
+
+- The score must be 10 for each piece, plus a ring bonus that is a multiple of 100.
+- The bonus must be between the minimum and the maximum that the rings can give.
+- There must be sufficient pieces for the rings (12 for each ring).
+- The quantity of pieces must not be more than approximately 12 hard drops each second.
+
+A careful person can still send a score that is false but possible. But a random number fails these checks. A test plays real games and makes sure that they pass the same checks. Thus, the game and the server stay in agreement. When the score rules change, increase `Tuning.ScoreBoard` and `BOARD` in the server code together. Then a new list starts.
+
+A name has three letters or digits, as on arcade machines. The player can type the name, or use the arrows. The server keeps no accounts and no email addresses. It keeps only a salted hash of each address, for one day. With these hashes, it limits each address to 6 games in 10 minutes.
+
+## Engine
+
+On the desktop, Cyclis uses **MonoGame**. In the browser, it uses **KNI**, a version of MonoGame that operates on Blazor WebAssembly. The rules ([`Cyclis.Core`](../src/Cyclis.Core)) do not use an engine. Thus, the tests and the difficulty simulation can use the rules without a window. The graphics code and the input code ([`Cyclis.Game`](../src/Cyclis.Game)) are shared source files. Both versions compile them. The game does not use a content pipeline. The game draws the shapes in code. The sounds, the music data and the font sheet are inside the program.

@@ -14,6 +14,8 @@ A falling-block game on a ring: pieces fall from the center to the wall. Fill a 
 | Back to the start screen | Pause menu, or Esc on the game over screen | Title button | Title button |
 | Start, restart | Space or Enter | Click | Tap |
 
+The reasons for the design of the game (the space of the ring, the controls, the difficulty curve, the music and the sound) are in [docs/design-decisions.md](docs/design-decisions.md).
+
 The title screen shows a landscape around the ring (`RingLandscape.cs`, drawn in code) and a demo game inside it (`DemoPlayer.cs`).
 
 Music: `music/game` (made by `tools/make_music.py`, variant 3, voices removed); the web copy is `src/Cyclis.Web/wwwroot/music.mp3`.
