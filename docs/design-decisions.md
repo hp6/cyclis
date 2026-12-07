@@ -1,25 +1,9 @@
 # Cyclis: design decisions
 
-This document gives the decisions that set the design of Cyclis, and the reasons for them. Each section gives the selection, the alternatives, and the data. The numbers that control the game are in [`Tuning.cs`](../src/Cyclis.Core/Tuning.cs).
+This document gives the decisions that set the design of Cyclis. Each section gives the selection, the alternatives, and the data. The numbers that control the game are in [`Tuning.cs`](../src/Cyclis.Core/Tuning.cs).
 
-This document is in ASD-STE100 Simplified Technical English.
 
-`tools/make_doc_charts.py` makes the charts in this document.
-
-## From a launcher to Tetris on a ring
-
-The first concept was a launcher in the center of a ring. The launcher turned, and the player fired pieces at the wall. Thus, the skill was the time of each shot.
-
-Direct control of each piece, as in Tetris, gives the player more control than timed shots. Thus, the launcher was removed. Cyclis is Tetris on a ring:
-
-- A piece starts at the **hub** and falls **outward**, toward the wall.
-- The player moves the piece around the ring and turns it, as in Tetris.
-- When a ring is full, the game removes it. All the cells inside that ring move outward.
-- The game stops when the stack touches the hub.
-
-The **name** uses the same logic as the name Tetris. Tetris is *tetra* (Greek for "four") plus the *-is* of "tennis". *Kyklos* (Greek for "circle") plus *-is* gives **Cyclis**. The name also keeps the trademark "Tetris" out of the title.
-
-## The space: a log-polar board
+## The game space: a log-polar board
 
 On a usual polar grid, all the rings have the same depth. But the cells become wider near the wall. At the wall, a cell was approximately five times wider than its depth. A turn of a piece changes its width into its depth. Thus, the pieces changed their shape when they turned.
 
