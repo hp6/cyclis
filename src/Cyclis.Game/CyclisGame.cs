@@ -258,7 +258,7 @@ namespace Cyclis.Game
         float HelpWidth(float u)
         {
             float how = 0;
-            foreach (var (_, text) in Help) how = Math.Max(how, ShapeBatch.TextWidth(text, u, look: _input.Touch));
+            foreach (var (_, text) in Help) how = Math.Max(how, ShapeBatch.TextWidth(text, u));
             return HelpColumn(u) + how;
         }
 
@@ -396,7 +396,7 @@ namespace Cyclis.Game
         {
             _shapes.Rect(0, 0, view.Width, view.Height, new Color(8, 10, 20, 200));
             float top = Buttons()[0].Place.Y, big = Math.Min(4 * _unit, top / 7), y = top - Math.Min(32 * _unit, (top + ShapeBatch.CapHeight(big)) / 2);
-            _shapes.Text("PAUSED", (view.Width - ShapeBatch.TextWidth("PAUSED", big)) / 2, y, big, TextColor);
+            _shapes.Text("PAUSED", (view.Width - ShapeBatch.TextWidth("PAUSED", big, look: true)) / 2, y, big, TextColor, look: true);
         }
 
         // The score table: rank, name (world list only), score, rings, date. Widths at size 1, measured with the font.
@@ -404,9 +404,9 @@ namespace Cyclis.Game
 
         static float[] Columns(bool names)
         {
-            static float W(string text, bool look = true) => ShapeBatch.TextWidth(text, 1, look);
+            static float W(string text) => ShapeBatch.TextWidth(text, 1);
             var columns = new List<float> { W("10") };
-            if (names) columns.Add(Math.Max(W("NAME"), W("WWW", look: false)));
+            if (names) columns.Add(Math.Max(W("NAME"), W("WWW")));
             columns.Add(Math.Max(W("SCORE"), W("0000000")));
             columns.Add(Math.Max(W("RINGS"), W("000")));
             columns.Add(W("0000-00-00"));
@@ -434,10 +434,10 @@ namespace Cyclis.Game
             _shapes.Rect(0, 0, view.Width, view.Height, new Color(8, 10, 20, 215));
             ScoresPlace sp = ScoresLayout(view);
             float u = sp.U, row = 11 * u, y = sp.Top;
-            void Centered(string text, float at, float pixel, Color color) =>
-                _shapes.Text(text, (view.Width - ShapeBatch.TextWidth(text, pixel)) / 2, at, pixel, color);
+            void Centered(string text, float at, float pixel, Color color, bool look = false) =>
+                _shapes.Text(text, (view.Width - ShapeBatch.TextWidth(text, pixel, look)) / 2, at, pixel, color, look);
             Color quiet = new Color(130, 145, 185), gold = new Color(242, 193, 78);
-            Centered("TOP SCORES", y, 2 * u, gold);
+            Centered("TOP SCORES", y, 2 * u, gold, look: true); // a title: the Cyrillic look
             y += 18 * u + (sp.Tabs > 0 ? (sp.Tabs + 6) * u : 0);
 
             bool world = _world.Enabled && _showWorld;
@@ -450,7 +450,7 @@ namespace Cyclis.Game
             {
                 bool name = world && column == 1;
                 float x = name ? left[column] : left[column] + widths[column] * u - ShapeBatch.TextWidth(text, u);
-                _shapes.Text(text, x, at, u, color, look: !name);
+                _shapes.Text(text, x, at, u, color);
             }
             string[] heads = world ? new[] { "", "NAME", "SCORE", "RINGS", "DATE" } : new[] { "", "SCORE", "RINGS", "DATE" };
             for (int c = 1; c < heads.Length; c++)
@@ -524,10 +524,10 @@ namespace Cyclis.Game
             _shapes.Rect(0, 0, view.Width, view.Height, new Color(8, 10, 20, 215));
             NamingPlace np = NamingLayout(view);
             float u = np.U;
-            void Centered(string text, float at, float pixel, Color color) =>
-                _shapes.Text(text, (view.Width - ShapeBatch.TextWidth(text, pixel)) / 2, at, pixel, color);
+            void Centered(string text, float at, float pixel, Color color, bool look = false) =>
+                _shapes.Text(text, (view.Width - ShapeBatch.TextWidth(text, pixel, look)) / 2, at, pixel, color, look);
             Color quiet = new Color(130, 145, 185), gold = new Color(242, 193, 78);
-            Centered("WORLD TOP 10", np.Top, 2 * u, gold);
+            Centered("WORLD TOP 10", np.Top, 2 * u, gold, look: true); // a title: the Cyrillic look
             Centered("YOUR NAME", np.Top + 14 * u, u, quiet);
             for (int i = 0; i < 3; i++)
             {
@@ -537,7 +537,7 @@ namespace Cyclis.Game
                 _shapes.Rect(x + 2, np.Box + 2, w - 4, h - 4, here ? new Color(46, 44, 50) : Background);
                 string letter = _name[i].ToString();
                 float size = 4 * u;
-                _shapes.Text(letter, x + (w - ShapeBatch.TextWidth(letter, size, look: false)) / 2, np.Box + (h - ShapeBatch.CapHeight(size)) / 2, size, TextColor, look: false);
+                _shapes.Text(letter, x + (w - ShapeBatch.TextWidth(letter, size)) / 2, np.Box + (h - ShapeBatch.CapHeight(size)) / 2, size, TextColor);
             }
             if (!_input.Touch) Centered("TYPE A NAME, ENTER TO SEND", np.Buttons + (np.ButtonHeight + 10) * u, u, quiet);
         }
@@ -743,7 +743,7 @@ namespace Cyclis.Game
 
             float edge = 4 * _unit;
             Rectangle area = Area(view);
-            _shapes.Text("CYCLIS", area.X + edge, area.Y + edge, 3 * _unit, new Color(229, 56, 59));
+            _shapes.Text("CYCLIS", area.X + edge, area.Y + edge, 3 * _unit, new Color(229, 56, 59), look: true);
             Color blink = time % 1.2f < 0.8f ? TextColor : new Color(130, 145, 185);
             void Prompt(string text, float y) =>
                 _shapes.Text(text, area.Right - edge - ShapeBatch.TextWidth(text, 1.5f * _unit), y, 1.5f * _unit, blink);
@@ -754,13 +754,12 @@ namespace Cyclis.Game
             float m = 4 * _unit;
             Color quiet = new Color(130, 145, 185);
             var help = Help;
-            bool keys = !_input.Touch; // key names keep their real letters
             float column = HelpColumn(_unit);
             for (int i = 0; i < help.Length; i++)
             {
                 float y = area.Bottom - m - (help.Length - i) * 8 * _unit;
                 _shapes.Text(help[i].Name, area.X + m, y, _unit, quiet);
-                _shapes.Text(help[i].How, area.X + m + column, y, _unit, quiet, look: !keys);
+                _shapes.Text(help[i].How, area.X + m + column, y, _unit, quiet);
             }
             if (_showScores) DrawScores(view);
             DrawButtons();
@@ -833,11 +832,11 @@ namespace Cyclis.Game
 
         void Banner(Viewport view, string title, string hint, string extra = null)
         {
-            float big = Math.Min(4 * _unit, Fit(view, 4 * _unit, ShapeBatch.TextWidth(title, 1) + 8, 1)), small = 2 * _unit;
+            float big = Math.Min(4 * _unit, Fit(view, 4 * _unit, ShapeBatch.TextWidth(title, 1, look: true) + 8, 1)), small = 2 * _unit;
             // Above the buttons in the corner when the window is low.
             float y = Math.Max(10 * _unit, Math.Min(_center.Y - 20 * _unit, Buttons()[0].Place.Y - 40 * _unit));
             _shapes.Rect(0, y - 8 * _unit, view.Width, (extra == null ? 54 : 64) * _unit, new Color(8, 10, 20, 225));
-            _shapes.Text(title, _center.X - ShapeBatch.TextWidth(title, big) / 2, y, big, TextColor);
+            _shapes.Text(title, _center.X - ShapeBatch.TextWidth(title, big, look: true) / 2, y, big, TextColor, look: true); // a title: the Cyrillic look
             _shapes.Text(hint, _center.X - ShapeBatch.TextWidth(hint, small) / 2, y + 28 * _unit, small, TextColor);
             if (extra != null) _shapes.Text(extra, _center.X - ShapeBatch.TextWidth(extra, _unit) / 2, y + 44 * _unit, _unit, new Color(242, 193, 78));
         }

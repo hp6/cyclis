@@ -111,14 +111,14 @@ namespace Cyclis.Game
         public static float CapHeight(float size) => CapUnits * size;
 
         /// <summary>Width of text drawn with <see cref="Text"/> at this size.</summary>
-        public static float TextWidth(string text, float size, bool look = true) =>
+        public static float TextWidth(string text, float size, bool look = false) =>
             Letters.Measure(look ? LetterSheet.CyrillicLook(text) : text) * CapHeight(size) / Letters.Cap;
 
         /// <summary>
         /// Draws text with its capitals <see cref="CapHeight"/> high, the top of the capitals at y. With look, some letters
-        /// are swapped for Cyrillic ones that look alike; key names keep their real letters.
+        /// are swapped for Cyrillic ones that look alike (Я for R, И for N): only for big titles, since plain letters read faster when small.
         /// </summary>
-        public void Text(string text, float x, float y, float size, Color color, bool look = true)
+        public void Text(string text, float x, float y, float size, Color color, bool look = false)
         {
             if (look) text = LetterSheet.CyrillicLook(text);
             float k = CapHeight(size) / Letters.Cap, pen = (float)Math.Round(x), baseline = (float)Math.Round(y + CapHeight(size));

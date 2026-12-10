@@ -263,7 +263,7 @@ A browser does not play sound before the player uses the page. Thus, the game st
 - **The landscape is calm.** We added movement to the clock hands, the crane, the rocket flame, a flag and the trees. Then we removed it, because all of it together was too much. Only the Ferris wheel, the smoke from the chimneys and the windows move.
 - **Tall screens.** On a phone, the text and the buttons were at the top and bottom edges, far from the ring. Now, on a tall screen, they move in to a band near the ring. The band leaves a gap around the ring, the glow and the towers.
 - **The moon** is a full moon with its dark areas (the seas). Before, it was a large circle with a smaller circle on it. That shape is an eclipse, not a moon phase.
-- **The font** is Days One, a round font in the style of 1970s sports posters. Some letters show as Cyrillic letters that look almost the same. These are Я for R, И for N, Д for A, Ш for W, and Ц for U. Thus, SOUND OFF shows as SOЦИD OFF. The names of the keys keep their real letters. Thus, the help text shows the correct key to push.
+- **The font** is Days One, a round font in the style of 1970s sports posters. In the big titles, some letters show as Cyrillic letters that look almost the same. These are Я for R, И for N, Д for A, Ш for W, and Ц for U. Thus, PAUSED shows as PДЦSED. At first, all the text used these letters. Feedback showed that the small labels, for example RINGS and SOUND OFF, are faster to read with the usual letters. Now only five titles use them: CYCLIS, PAUSED, GAME OVER (or TOP SCORE), TOP SCORES and WORLD TOP 10.
 
 ![The title screen. The landscape is outside the ring, and the demo game plays inside it.](images/title.webp)
 

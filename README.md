@@ -51,7 +51,7 @@ You can also use a mouse. The left and right thirds of the screen move the piece
 
     tools/make_clear_sounds.py music/stems sounds/clear-variations
 
-**Font.** The font is Days One (`fonts/DaysOne-Regular.ttf`). Its license is the SIL Open Font License, in `fonts/OFL.txt`. Some letters show as Cyrillic letters that look almost the same: Я for R, И for N, Д for A, Ш for W, and Ц for U. The names of the keys keep their real letters. The game uses a sheet with an image of each letter. To make the sheet, use this command:
+**Font.** The font is Days One (`fonts/DaysOne-Regular.ttf`). Its license is the SIL Open Font License, in `fonts/OFL.txt`. In the big titles, some letters show as Cyrillic letters that look almost the same: Я for R, И for N, Д for A, Ш for W, and Ц for U. All small text uses the usual letters, because they are faster to read. The game uses a sheet with an image of each letter. To make the sheet, use this command:
 
     tools/make_font.py fonts/DaysOne-Regular.ttf fonts/days-one.font
 
