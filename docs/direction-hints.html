@@ -1,0 +1,350 @@
+<title>Cyclis Direction Hints</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Days+One&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: a header with the two switches, then a grid of ten cards; each card is a live ring with the hint and two lines of text.
+   One deliberate look: the game's own night palette, so the hints read as they will in the game. */
+:root {
+  --bg: #0a0e1a;
+  --panel: #111731;
+  --line: #27315c;
+  --ink: #e2e8f5;
+  --muted: #8a97bd;
+  --gold: #f2c14e;
+  --red: #e5383b;
+  --display: "Days One", "Inter", system-ui, sans-serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+body { background: var(--bg); color: var(--ink); font-family: var(--body); line-height: 1.5; }
+.wrap { max-width: 1200px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 48px; display: grid; gap: 24px; }
+header { display: grid; gap: 14px; }
+h1 { font-family: var(--display); font-weight: 400; font-size: clamp(26px, 4vw, 38px); margin: 0; color: var(--red); letter-spacing: 0.01em; text-wrap: balance; }
+.lead { margin: 0; max-width: 68ch; color: var(--muted); }
+.lead b { color: var(--ink); font-weight: 600; }
+.bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button, .bar > button { font: 600 13px/1 var(--body); letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); background: var(--panel); border: 0; padding: 10px 14px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { color: var(--bg); background: var(--gold); }
+.bar > button { border: 1px solid var(--line); border-radius: 8px; }
+button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 12px 16px; display: grid; gap: 10px; align-content: start; min-width: 0; }
+.text { display: grid; gap: 8px; align-content: start; min-width: 0; }
+@media (min-width: 560px) { .card { grid-template-columns: minmax(0, 240px) 1fr; gap: 16px; padding: 12px; } .text { padding-top: 6px; } }
+@media (min-width: 1000px) { .grid { grid-template-columns: 1fr 1fr; } }
+.card canvas { width: 100%; max-width: 100%; aspect-ratio: 1; display: block; border-radius: 8px; background: var(--bg); }
+.head { display: flex; align-items: baseline; gap: 10px; }
+.code { font-family: var(--display); color: var(--gold); font-size: 15px; }
+h2 { font-family: var(--display); font-weight: 400; font-size: 17px; margin: 0; letter-spacing: 0.01em; }
+.card p { margin: 0; font-size: 14px; color: var(--ink); }
+.when { font-size: 12.5px !important; color: var(--muted) !important; }
+.when b { color: var(--ink); font-weight: 600; }
+footer { color: var(--muted); font-size: 13px; max-width: 68ch; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Cyclis direction hints</h1>
+    <p class="lead">Ten ways to teach which way a piece moves around the ring. Each ring plays the same scene: the piece moves <b>clockwise</b>, waits, and moves back <b>counterclockwise</b>. The scene plays at the top of the ring, then at the bottom, where clockwise moves the piece <b>left</b> on the screen.</p>
+    <div class="bar">
+      <div class="seg" role="group" aria-label="Controls to show">
+        <button type="button" id="mode-keys" aria-pressed="true">Keys</button>
+        <button type="button" id="mode-touch" aria-pressed="false">Touch</button>
+      </div>
+      <button type="button" id="play">Pause</button>
+    </div>
+  </header>
+
+  <main class="grid" id="grid"></main>
+
+  <footer>Keys: D or → moves clockwise, A or ← moves counterclockwise. Touch: the piece follows a drag around the ring. The rings here are the game's real 48 × 12 log-polar board.</footer>
+</div>
+
+<script>
+const HINTS = [
+  { code: "H1", name: "Rim arrow", text: "A curved arrow appears at the wall beside the piece and points the way it moves. It fades half a second after the last step.", when: "<b>Every move.</b> Feedback, so the player sees what the key did." },
+  { code: "H2", name: "Rim chevrons", text: "Chevrons run along the wall ahead of the piece while it moves.", when: "<b>Every move.</b> Stronger than H1 for long holds." },
+  { code: "H3", name: "Motion trail", text: "The piece leaves fading copies behind it, so the eye sees the way it went.", when: "<b>Every move.</b> No extra symbols on the board." },
+  { code: "H4", name: "Key tags", text: "Small tags ride on both sides of the falling piece: A on the counterclockwise side, D on the clockwise side. At the bottom of the ring, D sits on the left.", when: "<b>The first minute</b> (the warm-up), then the tags hide." },
+  { code: "H5", name: "Start orbit", text: "Before the first move, a light runs around the ring clockwise with the D label, then back with A.", when: "<b>Start of each game</b>, or of the first game only." },
+  { code: "H6", name: "Glow pulse", text: "Each step sends a pulse of light along the ring's glow, in the direction of the move.", when: "<b>Every move.</b> Uses the glow that is already around the ring." },
+  { code: "H7", name: "Hub dial", text: "A circular arrow in the hub turns the way the piece moves and shows the key in the middle.", when: "<b>Every move.</b> Always at the same place, the center." },
+  { code: "H8", name: "Start demo", text: "A see-through copy of the piece shows a short move while a key cap (or a finger on touch screens) shows the input. During play the key cap shows the key in use.", when: "<b>Start of each game</b>, then a small key cap on each move." },
+  { code: "H9", name: "Runway lights", text: "The wall slots ahead of the piece light up one after another, like runway lights.", when: "<b>Every move.</b> Shows where the piece is going." },
+  { code: "H10", name: "Clock face", text: "At the start, a clock hand sweeps once around the ring, with 12, 3, 6 and 9 marked. During play, the hand points at the piece and an arrow shows the move.", when: "<b>Start of each game</b>, then a thin hand on each move." },
+];
+
+const SLOTS = 48, RINGS = 12, TAU = Math.PI * 2;
+const COLORS = ["#4dd0e1", "#ffd54f", "#ba68c8", "#81c784", "#e55f5f", "#ff9843", "#5c85f0"];
+const GOLD = "#f2c14e", INK = "#e2e8f5", MUTED = "#8a97bd", EMPTY = "#161d3a", GRID = "#0a0e1a";
+const PIECE = [[0, 0], [1, 0], [2, 0], [1, 1]]; // T: slot offset, ring offset toward the hub
+const PIECE_COLOR = COLORS[2];
+
+let mode = "keys";
+const LABEL = () => mode === "keys"
+  ? { cw: "D", ccw: "A", cwLong: "D  CLOCKWISE", ccwLong: "A  COUNTERCLOCKWISE" }
+  : { cw: "↻", ccw: "↺", cwLong: "DRAG CLOCKWISE", ccwLong: "DRAG BACK" };
+
+const rad = (R, ring) => R * Math.exp(-ring * TAU / SLOTS);
+const ang = slot => slot / SLOTS * TAU - Math.PI / 2;
+
+// ---- The scene: the same moves every loop, at the top of the ring and then at the bottom ----
+const LOOP = 9, STEP = 0.12, N = 8, M1 = 2.6, M2 = 5.2;
+function state(t) {
+  const k = Math.floor(t / LOOP), u = t - k * LOOP;
+  const base = k % 2 === 0 ? 2 : 26;
+  const steps = [];
+  for (let i = 1; i <= N; i++) steps.push({ time: M1 + i * STEP, dir: 1 });
+  for (let i = 1; i <= N; i++) steps.push({ time: M2 + i * STEP, dir: -1 });
+  let slot = base, dir = 1, last = -99;
+  for (const s of steps) if (s.time <= u) { slot += s.dir; last = s.time; dir = s.dir; }
+  const moving = (u > M1 && u < M1 + N * STEP + 0.06) || (u > M2 && u < M2 + N * STEP + 0.06);
+  const ring = Math.max(1, Math.floor(3.9 - u * 0.3)); // near the wall, where a piece is large and the hints are close
+  return { t, u, slot, dir, last, since: u - last, moving, ring, steps, base };
+}
+const pieceAngle = S => ang(S.slot + 1.5);
+
+// ---- Drawing helpers ----
+function sector(ctx, c, R, slot, ring, fill, alpha = 1, inset = 0.6) {
+  const a0 = ang(slot) + 0.004, a1 = ang(slot + 1) - 0.004;
+  const r0 = rad(R, ring + 1) + inset, r1 = rad(R, ring) - inset;
+  if (r1 <= r0) return;
+  ctx.globalAlpha = alpha; ctx.fillStyle = fill;
+  ctx.beginPath(); ctx.arc(c, c, r1, a0, a1); ctx.arc(c, c, r0, a1, a0, true); ctx.closePath(); ctx.fill();
+  ctx.globalAlpha = 1;
+}
+function drawPiece(ctx, g, slot, ring, alpha = 1) {
+  for (const [dx, dy] of PIECE) if (ring + dy < RINGS) sector(ctx, g.c, g.R, slot + dx, ring + dy, PIECE_COLOR, alpha);
+}
+function arcArrow(ctx, c, r, a0, a1, w, color, alpha) {
+  if (alpha <= 0.01) return;
+  const d = Math.sign(a1 - a0) || 1;
+  ctx.save(); ctx.globalAlpha = alpha; ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = w; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.arc(c, c, r, Math.min(a0, a1), Math.max(a0, a1)); ctx.stroke();
+  const hx = c + r * Math.cos(a1), hy = c + r * Math.sin(a1);
+  const tx = -Math.sin(a1) * d, ty = Math.cos(a1) * d, nx = Math.cos(a1), ny = Math.sin(a1), h = w * 2.6;
+  ctx.beginPath();
+  ctx.moveTo(hx + tx * h * 1.1, hy + ty * h * 1.1);
+  ctx.lineTo(hx - tx * h * 0.2 + nx * h, hy - ty * h * 0.2 + ny * h);
+  ctx.lineTo(hx - tx * h * 0.2 - nx * h, hy - ty * h * 0.2 - ny * h);
+  ctx.closePath(); ctx.fill(); ctx.restore();
+}
+function chevron(ctx, c, r, a, dir, s, color, alpha) {
+  if (alpha <= 0.01) return;
+  const x = c + r * Math.cos(a), y = c + r * Math.sin(a);
+  const tx = -Math.sin(a) * dir, ty = Math.cos(a) * dir, nx = Math.cos(a), ny = Math.sin(a);
+  ctx.save(); ctx.globalAlpha = alpha; ctx.strokeStyle = color; ctx.lineWidth = s * 0.35; ctx.lineCap = "round"; ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(x - tx * s * 0.5 + nx * s * 0.7, y - ty * s * 0.5 + ny * s * 0.7);
+  ctx.lineTo(x + tx * s * 0.5, y + ty * s * 0.5);
+  ctx.lineTo(x - tx * s * 0.5 - nx * s * 0.7, y - ty * s * 0.5 - ny * s * 0.7);
+  ctx.stroke(); ctx.restore();
+}
+function pill(ctx, x, y, text, size, on) {
+  ctx.save();
+  ctx.font = `${Math.round(size)}px "Days One", Inter, sans-serif`;
+  const w = Math.max(size * 1.5, ctx.measureText(text).width + size * 0.9), h = size * 1.5;
+  ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, h * 0.3);
+  ctx.fillStyle = on ? GOLD : "rgba(10,14,26,0.85)"; ctx.fill();
+  ctx.lineWidth = Math.max(1, size * 0.1); ctx.strokeStyle = on ? GOLD : MUTED; ctx.stroke();
+  ctx.fillStyle = on ? "#0a0e1a" : INK; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText(text, x, y + size * 0.05);
+  ctx.restore();
+}
+const fade = (S, hold = 0.1, out = 0.5) => S.last < 0 ? 0 : S.moving ? 1 : Math.max(0, 1 - (S.since - hold) / out);
+const polar = (g, r, a) => [g.c + r * Math.cos(a), g.c + r * Math.sin(a)];
+
+// ---- The ten hints: "under" draws below the piece, "over" above it ----
+const DRAW = {
+  H1: { over(ctx, g, S) {
+    const a = pieceAngle(S);
+    arcArrow(ctx, g.c, g.R * 1.075, a - S.dir * 0.06, a + S.dir * 0.5, g.size * 0.013, GOLD, fade(S));
+  } },
+  H2: { over(ctx, g, S, t) {
+    const f = S.moving ? 1 : Math.max(0, 1 - S.since / 0.3);
+    if (S.last < 0) return;
+    const a = pieceAngle(S), p = (t * 2.2) % 1;
+    for (let k = 0; k < 6; k++)
+      chevron(ctx, g.c, g.R * 1.075, a + S.dir * (0.16 + (k + p) * 0.11), S.dir, g.size * 0.022, GOLD, f * (1 - (k + p) / 6.5));
+  } },
+  H3: { under(ctx, g, S, t) {
+    for (let j = 6; j >= 1; j--) {
+      const P = state(t - j * 0.045);
+      if (P.slot !== S.slot && Math.floor(P.t / LOOP) === Math.floor(S.t / LOOP)) drawPiece(ctx, g, P.slot, S.ring, 0.42 * (1 - j / 7));
+    }
+  } },
+  H4: { over(ctx, g, S) {
+    const L = LABEL(), r = rad(g.R, S.ring + 0.5), size = g.size * 0.034;
+    const on = S.moving || S.since < 0.25;
+    pill(ctx, ...polar(g, r, ang(S.slot + 3 + 1.4)), L.cw, size, on && S.dir > 0);
+    pill(ctx, ...polar(g, r, ang(S.slot - 1.4)), L.ccw, size, on && S.dir < 0);
+  } },
+  H5: { over(ctx, g, S) {
+    const L = LABEL(), a = pieceAngle(S), u = S.u;
+    let head = null, dir = 1, text = "";
+    if (u > 0.2 && u < 1.3) { head = a + (u - 0.2) / 1.1 * Math.PI; dir = 1; text = L.cwLong; }
+    if (u > 1.4 && u < 2.5) { head = a - (u - 1.4) / 1.1 * Math.PI; dir = -1; text = L.ccwLong; }
+    if (head === null) return;
+    for (let i = 0; i < 14; i++) {
+      const [x, y] = polar(g, g.R * 1.075, head - dir * i * 0.045);
+      ctx.globalAlpha = (1 - i / 14) * 0.9; ctx.fillStyle = GOLD;
+      ctx.beginPath(); ctx.arc(x, y, g.size * (0.016 - i * 0.0008), 0, TAU); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    pill(ctx, g.c, g.c, text, g.size * 0.028, true);
+  } },
+  H6: { under(ctx, g, S, t) {
+    ctx.save();
+    ctx.lineWidth = g.size * 0.03; ctx.strokeStyle = "rgba(92,133,240,0.22)";
+    ctx.beginPath(); ctx.arc(g.c, g.c, g.R * 1.04, 0, TAU); ctx.stroke();
+    for (const s of S.steps) {
+      const p = S.u - s.time;
+      if (p < 0 || p > 0.7) continue;
+      const a0 = ang(state(t - p).slot + 1.5) + s.dir * p * 3.2;
+      const grad = ctx.createRadialGradient(...polar(g, g.R * 1.04, a0), 0, ...polar(g, g.R * 1.04, a0), g.size * 0.08);
+      grad.addColorStop(0, `rgba(242,193,78,${0.75 * (1 - p / 0.7)})`); grad.addColorStop(1, "rgba(242,193,78,0)");
+      ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(...polar(g, g.R * 1.04, a0), g.size * 0.08, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+  } },
+  H7: { over(ctx, g, S, t) {
+    const hub = rad(g.R, RINGS), L = LABEL(), on = S.moving || S.since < 0.3;
+    const spin = on ? S.dir * S.u * 4 : 0, r = hub * 0.72;
+    arcArrow(ctx, g.c, r, spin - Math.PI * 0.75 * S.dir, spin + Math.PI * 0.75 * S.dir, Math.max(2, hub * 0.12), on ? GOLD : MUTED, on ? 1 : 0.55);
+    ctx.save(); ctx.font = `${Math.round(hub * 0.55)}px "Days One", Inter, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillStyle = on ? GOLD : MUTED; ctx.fillText(S.dir > 0 ? L.cw : L.ccw, g.c, g.c + hub * 0.03); ctx.restore();
+  } },
+  H8: { under(ctx, g, S) {
+    const u = S.u;
+    if (u > 0.2 && u < 2.5) {
+      const first = u < 1.35, local = first ? u - 0.2 : u - 1.35, taps = Math.min(5, Math.floor(local / 0.2));
+      drawPiece(ctx, g, S.slot + (first ? taps : 5 - taps), S.ring, 0.38);
+    }
+  }, over(ctx, g, S) {
+    const L = LABEL(), u = S.u, size = g.size * 0.045;
+    let show = null, pressed = false;
+    if (u > 0.2 && u < 2.5) { const first = u < 1.35, local = first ? u - 0.2 : u - 1.35; show = first ? 1 : -1; pressed = (local % 0.2) < 0.09 && local < 1.0; }
+    else if (S.moving || S.since < 0.3) { show = S.dir; pressed = S.moving; }
+    if (show === null) return;
+    if (mode === "keys") {
+      pill(ctx, g.c, g.size * 0.955, show > 0 ? "D" : "A", size * (pressed ? 0.92 : 1), pressed);
+    } else {
+      let a;
+      if (u > 0.2 && u < 2.5) { const first = u < 1.35, local = first ? u - 0.2 : u - 1.35; a = pieceAngle(S) + (first ? 1 : -1) * Math.min(1, local / 1.0) * 0.6 * (first ? 1 : 1) + (first ? 0 : 0.6); }
+      else a = pieceAngle(S) + S.dir * 0.12;
+      const [x, y] = polar(g, rad(g.R, S.ring + 0.5), a);
+      ctx.save(); ctx.globalAlpha = 0.85; ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(x, y, size * 0.55, 0, TAU); ctx.fill();
+      ctx.globalAlpha = 0.35; ctx.beginPath(); ctx.arc(x, y, size * 0.95, 0, TAU); ctx.fill(); ctx.restore();
+    }
+  } },
+  H9: { under(ctx, g, S, t) {
+    if (S.last < 0) return;
+    const f = S.moving ? 1 : Math.max(0, 1 - S.since / 0.35);
+    for (let i = 0; i < 10; i++) {
+      const slot = S.dir > 0 ? S.slot + 3 + i : S.slot - 1 - i;
+      const blink = 0.5 + 0.5 * Math.sin(t * 14 - i * 0.9);
+      const a0 = ang(slot) + 0.01, a1 = ang(slot + 1) - 0.01;
+      ctx.globalAlpha = f * (1 - i / 11) * blink; ctx.fillStyle = GOLD;
+      ctx.beginPath(); ctx.arc(g.c, g.c, g.R * 1.085, a0, a1); ctx.arc(g.c, g.c, g.R * 1.03, a1, a0, true); ctx.closePath(); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  } },
+  H10: { over(ctx, g, S) {
+    const L = LABEL(), u = S.u, intro = u > 0.1 && u < 2.5;
+    ctx.save(); ctx.font = `${Math.round(g.size * 0.03)}px "Days One", Inter, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    [[0, "12"], [12, "3"], [24, "6"], [36, "9"]].forEach(([slot, text]) => {
+      ctx.fillStyle = intro ? INK : MUTED; ctx.globalAlpha = intro ? 0.95 : 0.45;
+      ctx.fillText(text, ...polar(g, g.R * 1.11, ang(slot)));
+    });
+    ctx.restore();
+    const hub = rad(g.R, RINGS);
+    if (intro) {
+      const a = -Math.PI / 2 + ((u - 0.1) / 2.4) * TAU;
+      ctx.save(); ctx.strokeStyle = GOLD; ctx.lineWidth = g.size * 0.008; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(...polar(g, hub, a)); ctx.lineTo(...polar(g, g.R * 0.98, a)); ctx.stroke(); ctx.restore();
+      pill(ctx, g.c, g.c, L.cwLong, g.size * 0.026, true);
+    } else {
+      const f = fade(S), a = pieceAngle(S);
+      if (f <= 0) return;
+      ctx.save(); ctx.globalAlpha = f * 0.8; ctx.strokeStyle = GOLD; ctx.lineWidth = g.size * 0.005;
+      ctx.beginPath(); ctx.moveTo(...polar(g, hub, a)); ctx.lineTo(...polar(g, rad(g.R, S.ring + 2), a)); ctx.stroke(); ctx.restore();
+      arcArrow(ctx, g.c, g.R * 1.06, a, a + S.dir * 0.35, g.size * 0.008, GOLD, f);
+    }
+  } },
+};
+
+// ---- One canvas per hint ----
+const grid = document.getElementById("grid");
+const cards = HINTS.map(h => {
+  const el = document.createElement("article");
+  el.className = "card"; el.id = h.code.toLowerCase();
+  el.innerHTML = `<canvas role="img" aria-label="${h.name}: animation of the hint on the Cyclis ring"></canvas>
+    <div class="text"><div class="head"><span class="code">${h.code}</span><h2>${h.name}</h2></div>
+    <p>${h.text}</p><p class="when">${h.when}</p></div>`;
+  grid.appendChild(el);
+  const canvas = el.querySelector("canvas");
+  return { h, canvas, ctx: canvas.getContext("2d"), layer: null, size: 0, visible: true };
+});
+
+function board(card) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const size = Math.round(card.canvas.clientWidth * dpr);
+  if (!size || size === card.size) return;
+  card.size = size; card.canvas.width = card.canvas.height = size;
+  const layer = document.createElement("canvas"); layer.width = layer.height = size;
+  const ctx = layer.getContext("2d"), g = geo(size);
+  ctx.fillStyle = GRID; ctx.fillRect(0, 0, size, size);
+  for (let r = 0; r < RINGS; r++) for (let s = 0; s < SLOTS; s++) sector(ctx, g.c, g.R, s, r, EMPTY, 1, 0.5);
+  for (let s = 0; s < SLOTS; s++) { // a small stack at the wall, with gaps
+    const h = (s * 2654435761) >>> 0;
+    const color = COLORS[Math.floor(s / 3) % COLORS.length];
+    if (h % 5 !== 0) sector(ctx, g.c, g.R, s, 0, color);
+  }
+  card.layer = layer;
+}
+const geo = size => ({ size, c: size / 2, R: size * 0.4 });
+
+function frame(card, t) {
+  board(card);
+  if (!card.layer) return;
+  const { ctx, size } = card, g = geo(size), S = state(t), d = DRAW[card.h.code];
+  ctx.drawImage(card.layer, 0, 0);
+  d.under?.(ctx, g, S, t);
+  drawPiece(ctx, g, S.slot, S.ring);
+  d.over?.(ctx, g, S, t);
+}
+
+// ---- Time, switches and motion settings ----
+const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+let playing = !still, clock = still ? M1 + 0.5 : 0, then = performance.now();
+const playButton = document.getElementById("play");
+playButton.textContent = playing ? "Pause" : "Play";
+playButton.addEventListener("click", () => { playing = !playing; playButton.textContent = playing ? "Pause" : "Play"; then = performance.now(); });
+for (const [id, value] of [["mode-keys", "keys"], ["mode-touch", "touch"]])
+  document.getElementById(id).addEventListener("click", () => {
+    mode = value;
+    document.getElementById("mode-keys").setAttribute("aria-pressed", String(mode === "keys"));
+    document.getElementById("mode-touch").setAttribute("aria-pressed", String(mode === "touch"));
+    cards.forEach(c => frame(c, clock));
+  });
+
+if ("IntersectionObserver" in window) {
+  const io = new IntersectionObserver(entries => entries.forEach(e => {
+    const card = cards.find(c => c.canvas === e.target); if (card) card.visible = e.isIntersecting;
+  }));
+  cards.forEach(c => io.observe(c.canvas));
+}
+window.addEventListener("resize", () => cards.forEach(c => { c.size = 0; frame(c, clock); }));
+
+function tick(now) {
+  if (playing) clock += Math.min(0.1, (now - then) / 1000);
+  then = now;
+  cards.forEach(c => { if (c.visible || !c.layer) frame(c, clock); });
+  requestAnimationFrame(tick);
+}
+document.fonts?.ready?.then(() => cards.forEach(c => frame(c, clock)));
+requestAnimationFrame(tick);
+</script>

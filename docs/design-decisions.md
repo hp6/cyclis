@@ -49,19 +49,42 @@ Small boards, for example 24 × 6 and 18 × 6, had many ring clears. But they be
 
 ## Controls
 
-### Keys: Right is always clockwise
+### Keys and mouse: point to a place
 
-On a circle, "right" on the screen is clockwise at the top of the ring. At the bottom of the ring, it is counterclockwise. We made and did a test of three solutions:
+On a circle, "right" on the screen is clockwise at the top of the ring. At the bottom of the ring, it is counterclockwise. This was the most difficult problem of the controls.
+
+**First round.** We made and did a test of three solutions:
 
 1. **The keys follow the screen.** After a short pause or a new piece, the Right key moved the piece to the right on the screen. A player moved a piece around a side, dropped it, and pushed Right again. Then the new piece moved in the opposite direction. On a circle, no time rule can prevent this problem.
 2. **The board turns.** The board turns to keep the piece at the bottom. The keys always agree with the screen. But all of the board moves, and this movement can cause dizziness.
-3. **Fixed keys.** Right (or D) is always clockwise. Left (or A) is always counterclockwise. At the bottom of the ring, Right moves the piece to the left on the screen. But the result is always the same.
+3. **Fixed keys.** Right (or D) is always clockwise. Left (or A) is always counterclockwise. At the bottom of the ring, Right moves the piece to the left on the screen.
 
-The selection is **fixed keys**. The code in [`Steering.cs`](../src/Cyclis.Core/Steering.cs) has no memory and no time rules. Thus, it cannot reverse a key.
+The first selection was fixed keys.
 
-A different reversal came from the overlap of two fingers. The player pushed Right while Left was down, and then released Right first. Then the piece moved one step back. Now the game waits 0.17 seconds (`MoveReturn`) before it moves back to a key that the player still holds. A test pushes random keys that overlap. The test fails if a piece moves one step back.
+**Hints did not solve it.** With fixed keys, players still moved pieces the wrong way at the bottom of the ring. The eyes and the hands work in screen directions, and a fast decision follows the screen. We tried twenty hints: arrows, key tags, lights and particles in two colors, and a legend of the colors. The hints made the directions clear, but the players were still confused. The problem was the relation between the keys and the movement on the screen. It was not a lack of data.
 
-A key that the player holds moves the piece quickly. The piece waits 0.11 seconds, and then moves 50 slots each second. One full turn around the ring takes approximately 1 second.
+**Second round.** We did a test of four control modes in the game:
+
+| Mode | How it works |
+|---|---|
+| Classic | Fixed keys, as before. |
+| Point | The keys point to a place on the screen. The piece goes there. |
+| Turning | The board turns all the time, so the piece stays at the bottom. Left and right agree with the screen. |
+| Spawn turn | The board turns each new piece to the top, where clockwise is right. Then the board stays still. |
+
+**The result: two control sets.** The game keeps the fixed keys as the default (CLASSIC) and gives Point as an option. The player changes it in the pause menu (KEYS), and the game keeps the selection.
+
+**Point** uses the method of the arcade game *Gyruss* for a ship on a ring. The player never thinks "clockwise" ([`Pointing.cs`](../src/Cyclis.Core/Pointing.cs)):
+
+- W A S D or the arrows point to a side of the screen. Two keys together point to a diagonal, for example S and D for the bottom right.
+- The piece goes to that place by the short way around the ring, and stops there.
+- A short push moves the piece one slot toward that side.
+- The arrows and W A S D only point. Thus, Space turns the piece, Z or J makes it fall faster, and Shift drops it.
+- The mouse also points. The piece goes to the side of the ring where the mouse is. A click turns the piece, and a right click drops it.
+
+A key that the player holds moves the piece quickly. The first step is immediate. After 0.11 seconds, the piece moves 50 slots each second until it is at the place. A half turn of the ring takes approximately 0.6 seconds.
+
+**CLASSIC** uses the fixed keys ([`Steering.cs`](../src/Cyclis.Core/Steering.cs)). D or Right is always clockwise. The code has no memory and no time rules, so it cannot reverse a key. One more reversal came from the overlap of two fingers: the player pushed Right while Left was down, and then released Right first. Then the piece moved one step back. Now the game waits 0.17 seconds (`MoveReturn`) before it moves back to a key that the player still holds. A test pushes random keys that overlap, and fails if a piece moves one step back.
 
 ### Touch: drag around the ring
 

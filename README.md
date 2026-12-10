@@ -18,7 +18,7 @@ See [Design decisions](docs/design-decisions.md) for details.
 | Action | Keyboard | Touch |
 |---|---|---|
 | Start | Space or Enter | Tap |
-| Move | A D or ← → | Drag around the ring |
+| Move | A D or ← → (D is clockwise) | Drag around the ring |
 | Turn | W, ↑ or X | Tap |
 | Soft drop | S or ↓ | Slow stroke outward, then hold |
 | Hard drop | Space | Quick stroke outward |
@@ -27,6 +27,15 @@ See [Design decisions](docs/design-decisions.md) for details.
 | Top scores | T | Top scores button |
 
 You can also use a mouse. The left and right thirds of the screen move the piece. The center third turns it (top half) or drops it (bottom half).
+
+**Point controls (an option).** In the pause menu, push **KEYS** to change from CLASSIC to POINT. The game keeps the selection. With POINT:
+
+| Action | Keyboard | Mouse |
+|---|---|---|
+| Move | Point with W A S D or the arrows. The piece goes to that side of the ring. Two keys point to a diagonal. | Point. The piece goes to the side of the ring where the mouse is. |
+| Turn | Space | Click |
+| Soft drop | Z or J | |
+| Hard drop | Shift | Right click |
 
 ## Parts of the game
 

@@ -1,0 +1,327 @@
+<title>Cyclis Direction Glows</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Days+One&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: a header with one switch, then two columns of wide cards: a live ring on the left, the text on the right.
+   One deliberate look: the game's own night palette, so the light effects read as they will in the game. */
+:root {
+  --bg: #0a0e1a;
+  --panel: #111731;
+  --line: #27315c;
+  --ink: #e2e8f5;
+  --muted: #8a97bd;
+  --gold: #f2c14e;
+  --red: #e5383b;
+  --blue: #7c9cf5;
+  --display: "Days One", "Inter", system-ui, sans-serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+body { background: var(--bg); color: var(--ink); font-family: var(--body); line-height: 1.5; }
+.wrap { max-width: 1200px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 48px; display: grid; gap: 24px; }
+header { display: grid; gap: 14px; }
+h1 { font-family: var(--display); font-weight: 400; font-size: clamp(26px, 4vw, 38px); margin: 0; color: var(--red); letter-spacing: 0.01em; text-wrap: balance; }
+.lead { margin: 0; max-width: 70ch; color: var(--muted); }
+.lead b { color: var(--ink); font-weight: 600; }
+.lead b.cw { color: var(--gold); }
+.lead b.ccw { color: var(--blue); }
+.bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.bar button { font: 600 13px/1 var(--body); letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; cursor: pointer; }
+.bar button[aria-pressed="true"] { color: var(--bg); background: var(--gold); border-color: var(--gold); }
+button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 12px 16px; display: grid; gap: 10px; align-content: start; min-width: 0; }
+.card canvas { width: 100%; max-width: 100%; aspect-ratio: 1; display: block; border-radius: 8px; background: var(--bg); }
+.text { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.head { display: flex; align-items: baseline; gap: 10px; }
+.code { font-family: var(--display); color: var(--gold); font-size: 15px; }
+h2 { font-family: var(--display); font-weight: 400; font-size: 17px; margin: 0; letter-spacing: 0.01em; }
+.card p { margin: 0; font-size: 14px; }
+.note { font-size: 12.5px !important; color: var(--muted); }
+.note b { color: var(--ink); font-weight: 600; }
+@media (min-width: 560px) { .card { grid-template-columns: minmax(0, 260px) 1fr; gap: 16px; padding: 12px; } .text { padding-top: 6px; } }
+@media (min-width: 1000px) { .grid { grid-template-columns: 1fr 1fr; } }
+footer { color: var(--muted); font-size: 13px; max-width: 70ch; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Cyclis direction glows</h1>
+    <p class="lead">Ten light effects in the spirit of <b>H9 Runway lights</b>. They run all the time, on both sides of the piece: <b class="cw">gold</b> flows clockwise (D or →), <b class="ccw">blue</b> flows counterclockwise (A or ←). When the piece moves, the side it moves toward lights up and the other side dims. Each ring plays the same scene: the piece waits, moves <b>clockwise</b>, waits, and moves back <b>counterclockwise</b>, first at the top of the ring and then at the bottom.</p>
+    <div class="bar">
+      <button type="button" id="play">Pause</button>
+      <button type="button" id="slow" aria-pressed="false">Half speed</button>
+    </div>
+  </header>
+
+  <main class="grid" id="grid"></main>
+
+  <footer>The rings are the game's real 48 × 12 log-polar board. The effects draw with additive light, as the ring's glow does in the game.</footer>
+</div>
+
+<script>
+const HINTS = [
+  { code: "G1", name: "Comet", text: "Small comets leave the piece and run along the wall on both sides, each with a fading tail. A move sends them quicker and brighter.", note: "<b>Strong and clear.</b> Reads well even from the corner of the eye." },
+  { code: "G2", name: "Light wash", text: "A soft gradient of light lies along the wall on both sides of the piece and breathes slowly. A move brightens the side it goes to.", note: "<b>Calm.</b> One smooth shape, no blinking." },
+  { code: "G3", name: "Sparks", text: "Sparks leave both edges of the piece and fly along the ring. A move makes a shower on one side.", note: "<b>Lively.</b> Never still." },
+  { code: "G4", name: "Warm and cool", text: "The rim is warm gold on the clockwise side of the piece and cool blue on the other. A move makes its side glow.", note: "<b>Shows both sides.</b> Ahead and behind at one look." },
+  { code: "G5", name: "Lane lights", text: "Runway lights inside the board: the cells in the piece's own ring light up one after another, away from the piece on both sides.", note: "<b>Close to the piece.</b> The eye does not have to go to the wall." },
+  { code: "G6", name: "Wake", text: "Soft light flows away from the piece along its ring, on both sides, in waves.", note: "<b>Quiet.</b> Stays close to the piece." },
+  { code: "G7", name: "Marquee", text: "A row of small bulbs around the rim chases away from the piece on both sides, brightest near it.", note: "<b>Playful.</b> Fits the Ferris wheel and the title screen." },
+  { code: "G8", name: "Bow wave", text: "Light sits at both edges of the piece and spills a little way along its ring. A move makes the front edge flare.", note: "<b>On the piece.</b> Shows which edge leads." },
+  { code: "G9", name: "Ripples", text: "Thin arcs of light leave the piece along the rim on both sides. A move sends a quick train of them one way.", note: "<b>Rhythmic.</b> Like sound waves." },
+  { code: "G10", name: "Drifting dust", text: "Faint dust drifts away from the piece over the whole board, gold one way and blue the other. A move sweeps all of it one way.", note: "<b>Ambient.</b> The whole board feels the motion." },
+];
+
+const SLOTS = 48, RINGS = 12, TAU = Math.PI * 2;
+const COLORS = ["#4dd0e1", "#ffd54f", "#ba68c8", "#81c784", "#e55f5f", "#ff9843", "#5c85f0"];
+const EMPTY = "#161d3a", GRID = "#0a0e1a";
+const PIECE = [[0, 0], [1, 0], [2, 0], [1, 1]];
+const PIECE_COLOR = COLORS[2];
+const WARM = [242, 193, 78], COOL = [120, 168, 255], VIOLET = [186, 104, 200], WHITE = [255, 244, 214];
+const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, Math.min(1, a))})`;
+
+const rad = (R, ring) => R * Math.exp(-ring * TAU / SLOTS);
+const ang = slot => slot / SLOTS * TAU - Math.PI / 2;
+
+// ---- The scene ----
+const LOOP = 9, STEP = 0.12, N = 8, M1 = 2.6, M2 = 5.2;
+function state(t) {
+  const k = Math.floor(t / LOOP), u = t - k * LOOP;
+  const base = k % 2 === 0 ? 2 : 26;
+  const steps = [];
+  for (let i = 1; i <= N; i++) steps.push({ time: M1 + i * STEP, dir: 1, slot: base + i });
+  for (let i = 1; i <= N; i++) steps.push({ time: M2 + i * STEP, dir: -1, slot: base + N - i });
+  let slot = base, dir = 1, last = -99;
+  for (const s of steps) if (s.time <= u) { slot = s.slot; last = s.time; dir = s.dir; }
+  const moving = (u > M1 && u < M1 + N * STEP + 0.06) || (u > M2 && u < M2 + N * STEP + 0.06);
+  const ring = Math.max(1, Math.floor(3.9 - u * 0.3));
+  return { t, u, slot, dir, last, since: u - last, moving, ring, steps };
+}
+const pieceAngle = S => ang(S.slot + 1.5);
+const active = (S, out = 0.45) => S.last < 0 ? 0 : S.moving ? 1 : Math.max(0, 1 - S.since / out);
+const polar = (g, r, a) => [g.c + r * Math.cos(a), g.c + r * Math.sin(a)];
+function hash(n) { n = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); n ^= n >>> 13; n = Math.imul(n, 0xc2b2ae35); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; }
+
+function sector(ctx, c, R, slot, ring, fill, alpha = 1, inset = 0.6) {
+  const a0 = ang(slot) + 0.004, a1 = ang(slot + 1) - 0.004;
+  const r0 = rad(R, ring + 1) + inset, r1 = rad(R, ring) - inset;
+  if (r1 <= r0 || alpha <= 0.005) return;
+  ctx.globalAlpha = alpha; ctx.fillStyle = fill;
+  ctx.beginPath(); ctx.arc(c, c, r1, a0, a1); ctx.arc(c, c, r0, a1, a0, true); ctx.closePath(); ctx.fill();
+  ctx.globalAlpha = 1;
+}
+function drawPiece(ctx, g, slot, ring, alpha = 1) {
+  for (const [dx, dy] of PIECE) if (ring + dy < RINGS) sector(ctx, g.c, g.R, slot + dx, ring + dy, PIECE_COLOR, alpha);
+}
+function glow(ctx, x, y, r, color, a) {
+  if (a <= 0.005 || r <= 0) return;
+  const gr = ctx.createRadialGradient(x, y, 0, x, y, r);
+  gr.addColorStop(0, rgba(color, a)); gr.addColorStop(0.4, rgba(color, a * 0.45)); gr.addColorStop(1, rgba(color, 0));
+  ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+}
+// A band at the rim, drawn in short pieces, each with its own color and strength.
+function band(ctx, g, r0, r1, from, to, pieces, paint) {
+  const step = (to - from) / pieces;
+  for (let i = 0; i < pieces; i++) {
+    const a0 = from + i * step, a1 = a0 + step * 1.08, mid = (i + 0.5) / pieces;
+    const fill = paint(mid, a0 + step / 2);
+    if (!fill) continue;
+    ctx.fillStyle = fill; ctx.beginPath();
+    ctx.arc(g.c, g.c, r1, Math.min(a0, a1), Math.max(a0, a1)); ctx.arc(g.c, g.c, r0, Math.max(a0, a1), Math.min(a0, a1), true);
+    ctx.closePath(); ctx.fill();
+  }
+}
+
+// ---- The ten effects ----
+// Every effect runs all the time, on both sides of the piece: gold clockwise (D / →), blue counterclockwise (A / ←).
+// When the piece moves, the side it moves toward grows bright and the other side dims.
+const IDLE = 0.6, OTHER = 0.12;
+function sides(S, paint) {
+  const m = active(S, 0.6);
+  for (const d of [1, -1]) paint(d, IDLE * (1 - m) + m * (d === S.dir ? 1 : OTHER), d > 0 ? WARM : COOL, m > 0.05 && d === S.dir);
+}
+// Times of a steady pulse: every `period` seconds, faster while moving.
+function pulses(t, period, life, fn) {
+  const first = Math.floor((t - life) / period) + 1;
+  for (let k = first; k * period <= t; k++) fn(k, t - k * period, (t - k * period) / life);
+}
+const edge = (S, d) => d > 0 ? ang(S.slot + 3) : ang(S.slot);
+
+const DRAW = {
+  G1: { over(ctx, g, S, t) { // comets
+    sides(S, (d, level, color, lead) => {
+      const a = pieceAngle(S), n = lead ? 3 : 2;
+      for (let k = 0; k < n; k++) {
+        const p = ((t * (lead ? 1.7 : 0.8)) + k / n) % 1, head = a + d * (0.14 + p * 1.5);
+        for (let i = 0; i < 16; i++) {
+          const [x, y] = polar(g, g.R * 1.06, head - d * i * 0.028);
+          glow(ctx, x, y, g.size * (0.028 - i * 0.0013), i < 2 ? WHITE : color, level * (1 - p) * (1 - i / 16) * 0.9);
+        }
+      }
+    });
+  } },
+  G2: { over(ctx, g, S, t) { // light wash, breathing slowly
+    sides(S, (d, level, color) => {
+      const a = pieceAngle(S), breathe = 0.85 + 0.15 * Math.sin(t * 2.4), span = 1.4 * breathe;
+      band(ctx, g, g.R * 1.005, g.R * 1.1, a + d * 0.04, a + d * span, 56, m => rgba(m < 0.12 ? WHITE : color, level * 0.85 * Math.pow(1 - m, 1.8)));
+    });
+  } },
+  G3: { over(ctx, g, S, t) { // sparks, thrown off steadily
+    sides(S, (d, level, color, lead) => {
+      pulses(t, lead ? 0.05 : 0.11, 0.6, (k, age, p) => {
+        const h = hash(k * 13 + (d > 0 ? 1 : 7)), h2 = hash(h * 1e6 + 3);
+        const a = edge(S, d) + d * (0.02 + (1.1 + h * 2.2) * age) + (h2 - 0.5) * 0.06;
+        const r = g.R * (1.02 + 0.07 * h2 + age * 0.1 * (h - 0.3));
+        glow(ctx, ...polar(g, r, a), g.size * (0.008 + 0.01 * (1 - p)), k % 3 ? color : WHITE, level * (1 - p));
+      });
+    });
+  } },
+  G4: { over(ctx, g, S, t) { // warm on the clockwise side, cool on the other
+    const a = pieceAngle(S), shimmer = 0.9 + 0.1 * Math.sin(t * 3);
+    sides(S, (d, level, color) => {
+      band(ctx, g, g.R * 1.01, g.R * 1.08, a, a + d * Math.PI, 64, m => rgba(color, level * 0.8 * shimmer * Math.pow(1 - m, 2.2)));
+    });
+  } },
+  G5: { under(ctx, g, S, t) { // lane lights, running away from the piece
+    sides(S, (d, level, color, lead) => {
+      const speed = lead ? 16 : 7, fill = `rgb(${color.join(",")})`;
+      for (let i = 0; i < 9; i++) {
+        const slot = d > 0 ? S.slot + 3 + i : S.slot - 1 - i;
+        const blink = 0.35 + 0.65 * Math.max(0, Math.sin(t * speed - i * 0.95));
+        sector(ctx, g.c, g.R, slot, S.ring, fill, level * (1 - i / 10) * blink * 0.9, 1.2);
+      }
+    });
+  } },
+  G6: { under(ctx, g, S, t) { // a wake on each side that flows away and fades
+    sides(S, (d, level, color, lead) => {
+      const flow = (t * (lead ? 3 : 1.2)) % 1;
+      for (let i = 0; i < 7; i++) {
+        const slot = d > 0 ? S.slot + 3 + i : S.slot - 1 - i;
+        const wave = 0.55 + 0.45 * Math.cos((i / 7 - flow) * TAU);
+        sector(ctx, g.c, g.R, slot, S.ring, `rgb(${color.join(",")})`, level * 0.9 * Math.pow(1 - i / 7, 1.4) * wave, 0.8);
+      }
+    });
+  } },
+  G7: { over(ctx, g, S, t) { // marquee bulbs chasing away from the piece
+    const a = pieceAngle(S);
+    for (let i = 0; i < SLOTS; i++) ctx.fillStyle = rgba([138, 151, 189], 0.14), ctx.beginPath(), ctx.arc(...polar(g, g.R * 1.065, ang(i + 0.5)), g.size * 0.006, 0, TAU), ctx.fill();
+    sides(S, (d, level, color, lead) => {
+      const chase = t * (lead ? 14 : 6);
+      for (let i = 0; i < 20; i++) {
+        const slotAngle = a + d * (i + 0.5) * TAU / SLOTS, near = 1 - i / 20;
+        const on = Math.pow(Math.max(0, Math.cos((i - chase) * TAU / 6)), 6);
+        const [x, y] = polar(g, g.R * 1.065, slotAngle), lit = level * near * on;
+        if (lit < 0.03) continue;
+        ctx.fillStyle = rgba(WHITE, lit); ctx.beginPath(); ctx.arc(x, y, g.size * 0.006, 0, TAU); ctx.fill();
+        glow(ctx, x, y, g.size * 0.022, color, lit * 0.8);
+      }
+    });
+  } },
+  G8: { over(ctx, g, S, t) { // light at both edges of the piece, spilling outward
+    const r = rad(g.R, S.ring + 0.5);
+    sides(S, (d, level, color) => {
+      const lead = edge(S, d), beat = 0.85 + 0.15 * Math.sin(t * 5);
+      glow(ctx, ...polar(g, r, lead), g.size * 0.05, WHITE, level * 0.8 * beat);
+      for (let i = 1; i <= 5; i++) glow(ctx, ...polar(g, r, lead + d * i * 0.07), g.size * (0.042 - i * 0.006), color, level * beat * (0.75 - i * 0.12));
+    });
+  } },
+  G9: { over(ctx, g, S, t) { // ripples leaving the piece steadily
+    sides(S, (d, level, color, lead) => {
+      pulses(t, lead ? 0.12 : 0.45, 0.9, (k, age, p) => {
+        const head = edge(S, d) + d * (0.06 + age * 2.2), life = 1 - p;
+        ctx.save(); ctx.strokeStyle = rgba(color, level * life); ctx.lineWidth = g.size * (0.003 + 0.007 * life); ctx.lineCap = "round";
+        ctx.beginPath(); ctx.arc(g.c, g.c, g.R * 1.06, Math.min(head, head - d * 0.2), Math.max(head, head - d * 0.2)); ctx.stroke(); ctx.restore();
+      });
+    });
+  } },
+  G10: { setup(card) { card.dust = Array.from({ length: 80 }, (_, i) => ({ a: hash(i * 3 + 1) * TAU, r: 0.3 + 0.75 * hash(i * 3 + 2), z: hash(i * 3 + 5) })); },
+    over(ctx, g, S, t, dt, card) { // dust flowing away from the piece on both sides; a move sweeps it all one way
+      const a = pieceAngle(S), m = active(S, 0.9);
+      for (const p of card.dust) {
+        let diff = (p.a - a) % TAU; if (diff < 0) diff += TAU;
+        const side = diff < Math.PI ? 1 : -1;               // clockwise half or counterclockwise half
+        const speed = (1 - m) * side * 0.25 + m * S.dir * 1.4;
+        p.a += speed * (0.5 + p.z) * dt;
+        const color = (m > 0.3 ? S.dir : side) > 0 ? WARM : COOL;
+        const [x, y] = polar(g, g.R * p.r, p.a);
+        ctx.fillStyle = rgba(color, 0.25 + 0.4 * p.z + m * 0.2);
+        ctx.beginPath(); ctx.arc(x, y, g.size * (0.0025 + 0.003 * p.z), 0, TAU); ctx.fill();
+        const tail = speed * 0.06;
+        ctx.strokeStyle = rgba(color, 0.18 + 0.2 * m); ctx.lineWidth = g.size * 0.002;
+        ctx.beginPath(); ctx.arc(g.c, g.c, g.R * p.r, Math.min(p.a, p.a - tail), Math.max(p.a, p.a - tail)); ctx.stroke();
+      }
+    } },
+};
+
+// ---- Cards ----
+const grid = document.getElementById("grid");
+const cards = HINTS.map(h => {
+  const el = document.createElement("article");
+  el.className = "card"; el.id = h.code.toLowerCase();
+  el.innerHTML = `<canvas role="img" aria-label="${h.name}: animation of the light effect on the Cyclis ring"></canvas>
+    <div class="text"><div class="head"><span class="code">${h.code}</span><h2>${h.name}</h2></div>
+    <p>${h.text}</p><p class="note">${h.note}</p></div>`;
+  grid.appendChild(el);
+  const canvas = el.querySelector("canvas");
+  const card = { h, canvas, ctx: canvas.getContext("2d"), layer: null, size: 0, visible: true };
+  DRAW[h.code].setup?.(card);
+  return card;
+});
+const geo = size => ({ size, c: size / 2, R: size * 0.4 });
+
+function board(card) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const size = Math.round(card.canvas.clientWidth * dpr);
+  if (!size || size === card.size) return;
+  card.size = size; card.canvas.width = card.canvas.height = size;
+  const layer = document.createElement("canvas"); layer.width = layer.height = size;
+  const ctx = layer.getContext("2d"), g = geo(size);
+  ctx.fillStyle = GRID; ctx.fillRect(0, 0, size, size);
+  for (let r = 0; r < RINGS; r++) for (let s = 0; s < SLOTS; s++) sector(ctx, g.c, g.R, s, r, EMPTY, 1, 0.5);
+  for (let s = 0; s < SLOTS; s++) {
+    const h = (s * 2654435761) >>> 0;
+    if (h % 5 !== 0) sector(ctx, g.c, g.R, s, 0, COLORS[Math.floor(s / 3) % COLORS.length]);
+  }
+  card.layer = layer;
+}
+
+function frame(card, t, dt) {
+  board(card);
+  if (!card.layer) return;
+  const { ctx, size } = card, g = geo(size), S = state(t), d = DRAW[card.h.code];
+  ctx.globalCompositeOperation = "source-over";
+  ctx.drawImage(card.layer, 0, 0);
+  ctx.globalCompositeOperation = "lighter";
+  d.under?.(ctx, g, S, t, dt, card);
+  ctx.globalCompositeOperation = "source-over";
+  drawPiece(ctx, g, S.slot, S.ring);
+  ctx.globalCompositeOperation = "lighter";
+  d.over?.(ctx, g, S, t, dt, card);
+  ctx.globalCompositeOperation = "source-over";
+}
+
+const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+let playing = !still, rate = 1, clock = still ? M1 + 0.5 : 0, then = performance.now();
+const playButton = document.getElementById("play"), slowButton = document.getElementById("slow");
+playButton.textContent = playing ? "Pause" : "Play";
+playButton.addEventListener("click", () => { playing = !playing; playButton.textContent = playing ? "Pause" : "Play"; then = performance.now(); });
+slowButton.addEventListener("click", () => { rate = rate === 1 ? 0.5 : 1; slowButton.setAttribute("aria-pressed", String(rate !== 1)); });
+
+if ("IntersectionObserver" in window) {
+  const io = new IntersectionObserver(entries => entries.forEach(e => {
+    const card = cards.find(c => c.canvas === e.target); if (card) card.visible = e.isIntersecting;
+  }));
+  cards.forEach(c => io.observe(c.canvas));
+}
+window.addEventListener("resize", () => cards.forEach(c => { c.size = 0; frame(c, clock, 0); }));
+
+function tick(now) {
+  const dt = playing ? Math.min(0.1, (now - then) / 1000) * rate : 0;
+  clock += dt; then = now;
+  cards.forEach(c => { if (c.visible || !c.layer) frame(c, clock, dt); });
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+</script>

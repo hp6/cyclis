@@ -88,12 +88,6 @@ public class RulesTests
         for (int i = 0; i < wait; i++) w.Update(0, new Controls { Move = steer.Update(Dt, false, false) });
     }
 
-    static void MoveTo(World w, double turn)
-    {
-        int slot = w.Board.Wrap((int)Math.Round(turn * w.Board.Size.Slots - w.Current.Width / 2.0));
-        while (w.Slot != slot) w.Update(0, new Controls { Move = 1 });
-    }
-
     [Theory]
     [MemberData(nameof(Sizes))]
     public void TappingGoesAllTheWayAroundWithoutStopping(int slots, int rings)
@@ -142,6 +136,76 @@ public class RulesTests
             w.Update(0, new Controls { Move = move });
         }
         Assert.True(total > Size.Slots * 2);
+    }
+
+    // The player taps, pauses, drops and turns in any order; the same key must always move the same way.
+    static int Reversals()
+    {
+        int right = 0, reversals = 0;
+        for (int seed = 0; seed < 20; seed++)
+        {
+            var random = new Random(seed);
+            var w = new World(seed, Size);
+            var steer = new Steering();
+            for (int i = 0; i < 300 && w.Phase != Phase.GameOver; i++)
+            {
+                bool key = random.Next(2) == 0;
+                int before = w.Slot;
+                Tap(steer, w, key, random.Next(2) == 0 ? 6 : 60);
+                int moved = w.Board.Wrap(w.Slot - before) == 1 ? 1 : w.Board.Wrap(before - w.Slot) == 1 ? -1 : 0;
+                if (!key) moved = -moved;
+                if (moved != 0 && right != 0 && moved != right) reversals++;
+                if (moved != 0) right = moved;
+                if (random.Next(12) == 0) w.Update(0, new Controls { Move = random.Next(-20, 20) });
+                if (random.Next(15) == 0) Drop(w);
+            }
+        }
+        return reversals;
+    }
+
+    [Fact]
+    public void KeysNeverReverse() => Assert.Equal(0, Reversals());
+
+    [Theory]
+    [InlineData(0.0)]
+    [InlineData(0.25)]
+    [InlineData(0.5)]
+    [InlineData(0.75)]
+    public void RightIsAlwaysClockwise(double turn)
+    {
+        var w = new World(1, Size);
+        MoveTo(w, turn);
+        int before = w.Slot;
+        Tap(new Steering(), w, true);
+        Assert.Equal(w.Board.Wrap(before + 1), w.Slot);
+    }
+
+    [Fact]
+    public void RollingOverTwoKeysNeverStepsBack()
+    {
+        for (int overlap = 1; overlap <= 9; overlap++) // frames that both keys are down
+            for (int rest = 1; rest <= 9; rest++)      // frames that the first key stays down alone afterward
+            {
+                var steer = new Steering();
+                var steps = new List<int>();
+                void Frames(int n, bool left, bool right)
+                {
+                    for (int i = 0; i < n; i++) if (steer.Update(Dt, left, right) is int m && m != 0) steps.Add(m);
+                }
+                Frames(3, true, false);
+                Frames(overlap, true, true);
+                Frames(rest, true, false);
+                Frames(20, false, false);
+                Assert.Equal(-1, steps[0]);
+                Assert.True(steps.Count > 1, "the second key moves the piece");
+                Assert.All(steps.GetRange(1, steps.Count - 1), m => Assert.Equal(1, m)); // a long overlap may repeat, but never back
+            }
+    }
+
+    static void MoveTo(World w, double turn)
+    {
+        int slot = w.Board.Wrap((int)Math.Round(turn * w.Board.Size.Slots - w.Current.Width / 2.0));
+        while (w.Slot != slot) w.Update(0, new Controls { Move = 1 });
     }
 
     [Fact]
@@ -350,48 +414,6 @@ public class RulesTests
         Assert.Equal(World.SpeedAt(w.RingsCleared, w.Seconds), w.FallSpeed, 9);
     }
 
-    // The player taps, pauses, drops and turns in any order; the same key must always move the same way.
-    static int Reversals()
-    {
-        int right = 0, reversals = 0;
-        for (int seed = 0; seed < 20; seed++)
-        {
-            var random = new Random(seed);
-            var w = new World(seed, Size);
-            var steer = new Steering();
-            for (int i = 0; i < 300 && w.Phase != Phase.GameOver; i++)
-            {
-                bool key = random.Next(2) == 0;
-                int before = w.Slot;
-                Tap(steer, w, key, random.Next(2) == 0 ? 6 : 60);
-                int moved = w.Board.Wrap(w.Slot - before) == 1 ? 1 : w.Board.Wrap(before - w.Slot) == 1 ? -1 : 0;
-                if (!key) moved = -moved;
-                if (moved != 0 && right != 0 && moved != right) reversals++;
-                if (moved != 0) right = moved;
-                if (random.Next(12) == 0) w.Update(0, new Controls { Move = random.Next(-20, 20) });
-                if (random.Next(15) == 0) Drop(w);
-            }
-        }
-        return reversals;
-    }
-
-    [Fact]
-    public void KeysNeverReverse() => Assert.Equal(0, Reversals());
-
-    [Theory]
-    [InlineData(0.0)]
-    [InlineData(0.25)]
-    [InlineData(0.5)]
-    [InlineData(0.75)]
-    public void RightIsAlwaysClockwise(double turn)
-    {
-        var w = new World(1, Size);
-        MoveTo(w, turn);
-        int before = w.Slot;
-        Tap(new Steering(), w, true);
-        Assert.Equal(w.Board.Wrap(before + 1), w.Slot);
-    }
-
     // Plays one finger stroke through the given places (pixels from the center, 60 places each second, radius 170).
     static (int Move, int Rotate, int Soft, int Hard) Finger(IEnumerable<(double X, double Y)> places, RingDrag.Response? response = null)
     {
@@ -468,6 +490,53 @@ public class RulesTests
         }
     }
 
+    // Keys point to a place on the screen; from anywhere on the ring the piece gets there the short way.
+    [Theory]
+    [InlineData(0.0)]
+    [InlineData(0.25)]
+    [InlineData(0.5)]
+    [InlineData(0.75)]
+    public void PointedKeysTakeThePieceToThatSideOfTheScreen(double start)
+    {
+        foreach (var (x, y) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1) })
+        {
+            var w = new World(1, Size);
+            MoveTo(w, start);
+            var pointing = new Pointing();
+            double target = Math.Atan2(y, x); // screen angle, clockwise from 3 o'clock
+            for (int frame = 0; frame < 180; frame++)
+            {
+                double piece = (w.Slot + w.Current.Width / 2.0) / Size.Slots * 2 * Math.PI - Math.PI / 2;
+                double turn = Math.IEEERemainder(target - piece, 2 * Math.PI);
+                w.Update(0, new Controls { Move = pointing.Update(Dt, turn / (2 * Math.PI) * Size.Slots, frame == 0) });
+            }
+            double end = (w.Slot + w.Current.Width / 2.0) / Size.Slots * 2 * Math.PI - Math.PI / 2;
+            Assert.InRange(Math.Abs(Math.IEEERemainder(target - end, 2 * Math.PI)), 0, 2 * Math.PI / Size.Slots);
+        }
+    }
+
+    [Fact]
+    public void PointingGoesToThePlaceTheShortWayAndStops()
+    {
+        foreach (int distance in new[] { 1, 5, -7, 20 })
+        {
+            var pointing = new Pointing();
+            int moved = 0;
+            bool fresh = true;
+            for (int frame = 0; frame < 120; frame++)
+            {
+                moved += pointing.Update(Dt, distance - moved, fresh);
+                fresh = false;
+                if (frame == 0) Assert.Equal(Math.Sign(distance), moved); // the first step comes at once
+            }
+            Assert.Equal(distance, moved); // there, and no further
+        }
+        var p = new Pointing();
+        Assert.Equal(0, p.Update(Dt, 0.3, true));   // already there
+        Assert.Equal(0, p.Update(Dt, null, false)); // nothing points
+        Assert.Equal(-1, p.Update(Dt, -3, false));  // pointing again steps at once
+    }
+
     [Fact]
     public void DraggingThereAndBackComesBack()
     {
@@ -505,28 +574,6 @@ public class RulesTests
         drag.Move(0, 100, Dt, 170, 10, ref c);
         drag.Release(10, ref c);
         Assert.Equal(new Controls(), c);
-    }
-
-    [Fact]
-    public void RollingOverTwoKeysNeverStepsBack()
-    {
-        for (int overlap = 1; overlap <= 9; overlap++) // frames that both keys are down
-            for (int rest = 1; rest <= 9; rest++)      // frames that the first key stays down alone afterward
-            {
-                var steer = new Steering();
-                var steps = new List<int>();
-                void Frames(int n, bool left, bool right)
-                {
-                    for (int i = 0; i < n; i++) if (steer.Update(Dt, left, right) is int m && m != 0) steps.Add(m);
-                }
-                Frames(3, true, false);
-                Frames(overlap, true, true);
-                Frames(rest, true, false);
-                Frames(20, false, false);
-                Assert.Equal(-1, steps[0]);
-                Assert.True(steps.Count > 1, "the second key moves the piece");
-                Assert.All(steps.GetRange(1, steps.Count - 1), m => Assert.Equal(1, m)); // a long overlap may repeat, but never back
-            }
     }
 
     // The same checks as the world top 10 server (server/src/rules.js): real games must pass them.

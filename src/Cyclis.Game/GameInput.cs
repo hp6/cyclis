@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -13,9 +14,15 @@ namespace Cyclis.Game
         KeyboardState _keys;
         MouseState _mouse;
         double _ignoreMouse; // browsers send fake mouse clicks after a touch
-        readonly Steering _steering = new Steering();
         readonly RingDrag _drag = new RingDrag(Tuning.Board.Slots);
+        readonly Steering _steering = new Steering();
+        readonly Pointing _pointing = new Pointing();
         int _finger; // the touch that drags
+        Point _aim;         // the last pointed direction of the keys (x, y: -1, 0 or 1)
+        bool _mouseAims;    // Point mode: the mouse moved since the last direction key, so it aims
+
+        /// <summary>How keys and the mouse move a piece. Touch always follows the finger.</summary>
+        public ControlMode Mode { get; set; }
 
         public Controls Controls { get; private set; }
         public bool Start { get; private set; }
@@ -45,17 +52,20 @@ namespace Cyclis.Game
         public GameInput(bool touch) => Touch = touch;
 
         /// <param name="playing">A game runs, so fingers play. Otherwise they only press buttons.</param>
-        public void Update(double dt, Viewport view, float density, IReadOnlyList<Rectangle> buttons, bool playing, Vector2 center, float radius)
+        /// <param name="piece">Where the falling piece is on the screen (the angle of its middle), or null when none falls.</param>
+        public void Update(double dt, Viewport view, float density, IReadOnlyList<Rectangle> buttons, bool playing, Vector2 center, float radius, float? piece = null)
         {
+            bool point = Mode == ControlMode.Point;
             KeyboardState keys = Keyboard.GetState();
             MouseState mouse = Mouse.GetState();
             bool Pressed(Keys k) => keys.IsKeyDown(k) && !_keys.IsKeyDown(k);
 
             var controls = new Controls
             {
-                Rotate = Pressed(Keys.Up) || Pressed(Keys.W) || Pressed(Keys.X),
-                SoftDrop = keys.IsKeyDown(Keys.Down) || keys.IsKeyDown(Keys.S),
-                HardDrop = Pressed(Keys.Space),
+                // In Point mode the arrows and W A S D only point, so rotate and fall faster have keys of their own.
+                Rotate = point ? Pressed(Keys.Space) : Pressed(Keys.Up) || Pressed(Keys.W) || Pressed(Keys.X),
+                SoftDrop = point ? keys.IsKeyDown(Keys.Z) || keys.IsKeyDown(Keys.J) : keys.IsKeyDown(Keys.Down) || keys.IsKeyDown(Keys.S),
+                HardDrop = point ? Pressed(Keys.LeftShift) || Pressed(Keys.RightShift) : Pressed(Keys.Space),
             };
             if (keys.GetPressedKeyCount() > 0) Touch = false;
             Start = Pressed(Keys.Space) || Pressed(Keys.Enter);
@@ -84,6 +94,8 @@ namespace Cyclis.Game
 
             bool left = keys.IsKeyDown(Keys.Left) || keys.IsKeyDown(Keys.A);
             bool right = keys.IsKeyDown(Keys.Right) || keys.IsKeyDown(Keys.D);
+            bool up = keys.IsKeyDown(Keys.Up) || keys.IsKeyDown(Keys.W);
+            bool down = keys.IsKeyDown(Keys.Down) || keys.IsKeyDown(Keys.S);
 
             // A press on a button never moves a piece.
             bool OnButton(Vector2 p, bool started)
@@ -98,12 +110,14 @@ namespace Cyclis.Game
                 return false;
             }
 
-            // Screen zones of the mouse: left third, right third, and the middle (top: rotate, bottom: drop).
+            // Classic: screen zones of the mouse: left third, right third, and the middle (top: rotate, bottom: drop).
+            // Point: the mouse aims (below); a click rotates, a right click drops.
             void Pointer(Vector2 p, bool started)
             {
                 p *= density;
                 if (OnButton(p, started)) return;
-                if (p.X < view.Width / 3f) left = true;
+                if (point) { if (started) controls.Rotate = true; }
+                else if (p.X < view.Width / 3f) left = true;
                 else if (p.X > view.Width * 2 / 3f) right = true;
                 else if (started && p.Y < view.Height / 2f) controls.Rotate = true;
                 else if (started) controls.HardDrop = true;
@@ -144,10 +158,29 @@ namespace Cyclis.Game
             {
                 if (mouse.LeftButton == ButtonState.Pressed)
                     Pointer(new Vector2(mouse.X, mouse.Y), _mouse.LeftButton == ButtonState.Released);
-                controls.Rotate |= mouse.RightButton == ButtonState.Pressed && _mouse.RightButton == ButtonState.Released;
+                bool rightClick = mouse.RightButton == ButtonState.Pressed && _mouse.RightButton == ButtonState.Released;
+                if (point) controls.HardDrop |= rightClick; else controls.Rotate |= rightClick;
             }
 
-            controls.Move += _steering.Update(dt, left, right);
+            if (point)
+            {
+                // A direction on the screen: from the keys (two keys give a diagonal), or else from the mouse.
+                var aim = new Point((right ? 1 : 0) - (left ? 1 : 0), (down ? 1 : 0) - (up ? 1 : 0));
+                bool fresh = aim != Point.Zero && aim != _aim;
+                if (aim != Point.Zero) _mouseAims = false;
+                else if (_ignoreMouse <= 0 && playing && Vector2.Distance(new Vector2(mouse.X, mouse.Y), new Vector2(_mouse.X, _mouse.Y)) > 2) _mouseAims = true;
+                _aim = aim;
+                float? target = aim != Point.Zero ? (float)Math.Atan2(aim.Y, aim.X)
+                    : _mouseAims ? (float)Math.Atan2(mouse.Y * density - center.Y, mouse.X * density - center.X) : null;
+                double? offset = null;
+                if (target != null && piece != null)
+                {
+                    double turn = MathHelper.WrapAngle(target.Value - piece.Value); // the short way, -pi to pi
+                    offset = turn / MathHelper.TwoPi * Tuning.Board.Slots;
+                }
+                controls.Move += _pointing.Update(dt, offset, fresh);
+            }
+            else controls.Move += _steering.Update(dt, left, right);
 
             Controls = controls;
             _keys = keys;

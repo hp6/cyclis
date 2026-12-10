@@ -28,15 +28,20 @@ namespace Cyclis.Game
         MusicLevels _levels;
         readonly RingGlow _glow = new RingGlow(Tuning.Board);
         // What to do, and the key or gesture that does it.
+        ControlMode _controls = ControlMode.Classic;
+        static readonly string[] ControlNames = { "CLASSIC", "POINT" };
         static readonly (string Name, string How)[] KeyHelp =
             { ("MOVE", "A D"), ("ROTATE", "W"), ("FASTER", "S"), ("DROP", "SPACE"), ("PAUSE", "P"), ("SOUND", "M"), ("SCORES", "T") };
+        static readonly (string Name, string How)[] PointHelp =
+            { ("MOVE", "POINT: W A S D"), ("MOUSE", "AIMS"), ("ROTATE", "SPACE, CLICK"), ("FASTER", "Z"), ("DROP", "SHIFT, RIGHT CLICK"), ("PAUSE", "P"), ("SOUND", "M"), ("SCORES", "T") };
         static readonly (string Name, string How)[] TouchHelp =
             { ("MOVE", "DRAG AROUND"), ("ROTATE", "TAP"), ("DROP", "FLICK OUT"), ("FASTER", "PULL OUT") };
         bool _title = true;
         DemoPlayer _demo = new DemoPlayer(); // plays on the title screen
         bool _paused;
         bool _muted = true;    // the game opens silent
-        bool _inviteSound = true; // the sound button glows until it is used
+        bool _inviteSound = true; // the sound button glows until it is used, or for a while
+        const float InviteTime = 20, InviteFade = 3; // seconds after the page opens
         float _time;
         readonly IMusic _music;
         readonly IScoreStore _store;
@@ -66,6 +71,7 @@ namespace Cyclis.Game
             _scores = TopScores.Parse(store?.Load("scores"));
             string name = store?.Load("name");
             if (name != null && name.Length == 3 && name.All(c => Letters.IndexOf(c) >= 0)) name.CopyTo(0, _name, 0, 3);
+            if (int.TryParse(store?.Load("controls"), out int controls) && controls >= 0 && controls < ControlNames.Length) _controls = (ControlMode)controls;
             _world = new WorldScores(scoreServer);
             _world.Refresh();
             new GraphicsDeviceManager(this)
@@ -169,9 +175,14 @@ namespace Cyclis.Game
                 EndGame();
                 ShowTitle();
             }
+            else if (pressed == Action.Controls)
+            {
+                _controls = (ControlMode)(((int)_controls + 1) % ControlNames.Length);
+                _store?.Save("controls", ((int)_controls).ToString());
+            }
         }
 
-        enum Action { None, Sound, Scores, Pause, Resume, Restart, Title, Mine, WorldList, LetterUp, LetterDown, Send, Skip }
+        enum Action { None, Sound, Scores, Pause, Resume, Restart, Title, Controls, Mine, WorldList, LetterUp, LetterDown, Send, Skip }
 
         readonly struct Button
         {
@@ -212,7 +223,7 @@ namespace Cyclis.Game
             if (_radius <= 0) return full;
             float u = _unit, around = _title ? 1.75f : 1 + RingGlow.Reach; // the tallest towers, or the glow
             int buttons = !_title && World.Phase == Phase.GameOver ? 3 : 2;
-            float blocks = Math.Max(Math.Max(35, 27), Math.Max(Help.Length * 8, buttons * ButtonHeight(13, u) + (buttons - 1) * 3));
+            float blocks = Math.Max(35, Math.Max(Help.Length * 8, buttons * ButtonHeight(13, u) + (buttons - 1) * 3));
             float half = _radius * around + 4 * u + 4 * u + blocks * u; // board, a gap, the edge margin, the tallest corner block
             int top = (int)Math.Max(0, _center.Y - half), bottom = (int)Math.Min(view.Height, _center.Y + half);
             return new Rectangle(full.X, top, full.Width, bottom - top);
@@ -234,7 +245,7 @@ namespace Cyclis.Game
         static float Clear(Rectangle area, float width, float height) =>
             new Vector2(Math.Max(0, area.Width / 2f - width), Math.Max(0, area.Height / 2f - height)).Length();
 
-        (string Name, string How)[] Help => _input.Touch ? TouchHelp : KeyHelp;
+        (string Name, string How)[] Help => _input.Touch ? TouchHelp : _controls == ControlMode.Point ? PointHelp : KeyHelp;
 
         // Where the second column of the help starts, and how wide the help is.
         float HelpColumn(float u)
@@ -317,10 +328,11 @@ namespace Cyclis.Game
             }
             if (_paused)
             {
-                int w = 84 * u, h = ButtonHeight(17, u) * u, tall = 4 * h + 3 * gap;
+                int w = 84 * u, h = ButtonHeight(17, u) * u, tall = 5 * h + 4 * gap;
                 int top = Math.Min((view.Height - tall) / 2 + 12 * u, view.Height - tall - 2 * u);
                 Column((view.Width - w) / 2, top, w, h,
-                    (Action.Resume, "RESUME"), (Action.Restart, "RESTART"), (Action.Sound, sound), (Action.Title, "BACK TO TITLE"));
+                    (Action.Resume, "RESUME"), (Action.Restart, "RESTART"), (Action.Sound, sound), (Action.Title, "BACK TO TITLE"),
+                    (Action.Controls, $"KEYS: {ControlNames[(int)_controls]}"));
             }
             else if (_title) Column(right, area.Y + edge, W * u, H * u, (Action.Scores, "TOP SCORES"), (Action.Sound, sound));
             else if (World.Phase == Phase.GameOver)
@@ -338,18 +350,20 @@ namespace Cyclis.Game
                 Rectangle b = buttons[i].Place;
                 Action action = buttons[i].Action;
                 bool selected = _paused && i == _selected || action == Action.Mine && !_showWorld || action == Action.WorldList && _showWorld;
+                // Red only when the player turned the sound off: the game opens silent without it.
                 Color frame = selected ? new Color(242, 193, 78)
-                    : buttons[i].Action == Action.Sound && _muted ? new Color(229, 95, 95) : new Color(70, 84, 125);
+                    : buttons[i].Action == Action.Sound && _muted && !_inviteSound ? new Color(229, 95, 95) : new Color(70, 84, 125);
                 Color fill = selected ? new Color(46, 44, 50) : Background, text = TextColor;
                 float lift = 0;
 
-                // Until the sound button is used, it breathes in gold and hops twice at each peak.
-                if (_inviteSound && buttons[i].Action == Action.Sound)
+                // Until the sound button is used, it breathes in gold and hops twice at each peak; after a while it fades out.
+                float invite = MathHelper.Clamp(1 - (_time - InviteTime) / InviteFade, 0, 1);
+                if (_inviteSound && invite > 0 && buttons[i].Action == Action.Sound)
                 {
                     const float Period = 2.4f, HopStart = 0.32f, Hop = 0.18f; // hop times are shares of the period
                     float q = _time % Period / Period, since = q - HopStart;
-                    float breath = 0.5f - 0.5f * (float)Math.Cos(q * MathHelper.TwoPi);
-                    float hop = since > 0 && since < 2 * Hop ? Math.Abs((float)Math.Sin(since / Hop * Math.PI)) * (1 - since / (2 * Hop)) : 0;
+                    float breath = invite * (0.5f - 0.5f * (float)Math.Cos(q * MathHelper.TwoPi));
+                    float hop = invite * (since > 0 && since < 2 * Hop ? Math.Abs((float)Math.Sin(since / Hop * Math.PI)) * (1 - since / (2 * Hop)) : 0);
                     lift = 2f * _unit * hop; // the peak of a hop is about 0.75: stays inside the gap above
                     if (!selected) frame = Color.Lerp(new Color(70, 84, 125), gold, breath);
                     frame = Color.Lerp(frame, new Color(255, 244, 214), 0.7f * hop);
@@ -544,7 +558,9 @@ namespace Cyclis.Game
             {
                 List<Button> buttons = Buttons();
                 bool playing = !_title && !_paused && !_showScores && World.Phase != Phase.GameOver;
-                _input.Update(dt, GraphicsDevice.Viewport, Density, buttons.ConvertAll(b => b.Place), playing, _center, _radius);
+                _input.Mode = _controls;
+                float? piece = playing && World.Phase == Phase.Falling ? SlotAngle(World.Slot + World.Current.Width / 2.0) : null;
+                _input.Update(dt, GraphicsDevice.Viewport, Density, buttons.ConvertAll(b => b.Place), playing, _center, _radius, piece);
                 Action pressed = _input.Button >= 0 ? buttons[_input.Button].Action : Action.None;
                 int index = _input.Button >= 0 ? buttons[_input.Button].Index : 0;
                 if (_paused && _input.Confirm) pressed = buttons[_selected].Action;
@@ -636,6 +652,7 @@ namespace Cyclis.Game
         float RingRadius(double ring) => _radius * (float)World.Board.Size.Radius(ring);
 
         float SlotAngle(double slot) => (float)(slot / World.Board.Size.Slots * Math.PI * 2 - Math.PI / 2);
+
 
         void DrawCell(double slot, double ring, Color color)
         {
