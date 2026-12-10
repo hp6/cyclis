@@ -30,11 +30,27 @@ namespace Cyclis.Core
         /// <summary>Rings per second, to measure one speed; null in a real game.</summary>
         public double? FixedFallSpeed { get; set; }
 
-        public double FallSpeed => FixedFallSpeed ?? SpeedAfter(RingsCleared);
+        public double FallSpeed => FixedFallSpeed ?? SpeedAt(RingsCleared, Seconds);
 
         /// <summary>The difficulty curve: rings per second after a number of cleared rings.</summary>
         public static double SpeedAfter(int rings) =>
             Tuning.FallSpeedLimit * Math.Pow(Tuning.FallSpeed / Tuning.FallSpeedLimit, Math.Exp(-rings / Tuning.FallSpeedRings));
+
+        /// <summary>The curve, limited by the warm-up at the start of a game. Seconds: time played.</summary>
+        public static double SpeedAt(int rings, double seconds)
+        {
+            double curve = SpeedAfter(rings), held = Math.Min(curve, WarmUpLimit(seconds));
+            double k = Math.Clamp((seconds - Tuning.WarmUpEnd) / Tuning.WarmUpRelease, 0, 1);
+            return held + (curve - held) * k * k * (3 - 2 * k);
+        }
+
+        /// <summary>The warm-up limit: the same shape as the curve, but over time instead of rings. SpeedAt lets go of it after WarmUpEnd.</summary>
+        public static double WarmUpLimit(double seconds)
+        {
+            double limit = Tuning.FallSpeedLimit, start = Math.Log(Tuning.WarmUpSpeed / limit);
+            double scale = Tuning.WarmUpEnd / -Math.Log(Math.Log(Tuning.WarmUpEndSpeed / limit) / start);
+            return limit * Math.Exp(start * Math.Exp(-seconds / scale));
+        }
 
         public int GhostRing => Board.LandingRing(Current, Slot, Ring);
         bool Grounded => Board.Collides(Current, Slot, Ring - 1);

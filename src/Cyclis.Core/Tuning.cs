@@ -12,6 +12,13 @@ namespace Cyclis.Core
         public const double FallSpeedLimit = 14.0;
         public const double FallSpeedRings = 16.0;   // higher is gentler: half of the limit comes after about this many rings
 
+        // Warm-up: a limit on the speed that rises with the time played, in the same shape as the curve:
+        // WarmUpSpeed at the start, WarmUpEndSpeed after WarmUpEnd seconds. Then it lets go over WarmUpRelease seconds.
+        public const double WarmUpSpeed = 1.3;        // rings per second: about 8 s from the hub to the wall
+        public const double WarmUpEnd = 180;          // seconds of play
+        public const double WarmUpEndSpeed = 3.48;
+        public const double WarmUpRelease = 30;       // seconds to ease up to the curve, so the speed does not jump
+
         public const double SoftDropSpeed = 16.6;
         public const double LockDelay = 0.5;         // time to slide after touching down
         public const int MaxLockResets = 15;         // moves that restart the lock delay

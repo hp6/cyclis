@@ -68,7 +68,7 @@ public class RulesTests
         w.Update(Dt, new Controls { Move = -1 });
         Assert.Equal(w.Board.Wrap(slot - 1), w.Slot);
         for (int i = 0; i < 60; i++) w.Update(Dt, default);
-        Assert.InRange(ring - w.Ring, Tuning.FallSpeed - 1, Tuning.FallSpeed);
+        Assert.InRange(ring - w.Ring, Tuning.WarmUpSpeed - 1, Tuning.WarmUpSpeed); // a new game starts at the warm-up speed
 
         Piece p = w.Current;
         for (int i = 0; i < 120 && w.Ring > 0; i++) w.Update(Dt, new Controls { SoftDrop = true });
@@ -321,7 +321,33 @@ public class RulesTests
         }
         Assert.InRange(World.SpeedAfter(18) / Tuning.FallSpeedLimit, 0.48, 0.54); // the middle
         Assert.InRange(World.SpeedAfter(59) / Tuning.FallSpeedLimit, 0.945, 0.96); // the top
-        Assert.Equal(Tuning.FallSpeed, new World(1, Size).FallSpeed, 9);
+        Assert.Equal(Tuning.WarmUpSpeed, new World(1, Size).FallSpeed, 9);
+    }
+
+    [Fact]
+    public void TheWarmUpLimitRisesFromItsStartToItsEnd()
+    {
+        Assert.Equal(Tuning.WarmUpSpeed, World.WarmUpLimit(0), 9);
+        Assert.Equal(Tuning.WarmUpEndSpeed, World.WarmUpLimit(Tuning.WarmUpEnd), 9);
+        for (double t = 0; t < 3600; t += 1) Assert.True(World.WarmUpLimit(t + 1) > World.WarmUpLimit(t));
+        Assert.True(World.WarmUpLimit(3600) < Tuning.FallSpeedLimit);
+        foreach (int rings in new[] { 0, 4, 10, 30 })
+        {
+            foreach (double t in new[] { 0.0, 60, 180 }) // the lower of the two
+                Assert.Equal(Math.Min(World.SpeedAfter(rings), World.WarmUpLimit(t)), World.SpeedAt(rings, t), 9);
+            foreach (double t in new[] { Tuning.WarmUpEnd + Tuning.WarmUpRelease, 600 }) // then the curve alone
+                Assert.Equal(World.SpeedAfter(rings), World.SpeedAt(rings, t), 9);
+            for (double t = 0; t < 400; t += 0.5) // no jumps, and never slower later
+            {
+                Assert.True(World.SpeedAt(rings, t + 0.5) >= World.SpeedAt(rings, t) - 1e-12);
+                Assert.True(World.SpeedAt(rings, t + 0.5) - World.SpeedAt(rings, t) < 0.2);
+            }
+        }
+        // The warm-up clock is the time played: it runs only while the game updates, so pauses do not count.
+        var w = new World(1, Size);
+        for (int i = 0; i < 60 * 10; i++) w.Update(Dt, default);
+        Assert.InRange(w.Seconds, 9.99, 10.01);
+        Assert.Equal(World.SpeedAt(w.RingsCleared, w.Seconds), w.FallSpeed, 9);
     }
 
     // The player taps, pauses, drops and turns in any order; the same key must always move the same way.

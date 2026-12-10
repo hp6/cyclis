@@ -152,6 +152,27 @@ These times are for the simulated top-10% player, with 0.8 seconds of thought fo
 
 ![A game at level 5, after 16 rings. The stack is high, and pieces fall more quickly.](images/game-level-5.webp)
 
+**The warm-up.** A new player needs time to learn the ring and the controls. Thus, a second curve limits the speed for the first three minutes of each game. This curve has the same shape as the main curve, but it uses the time of play instead of the rings:
+
+```
+limit = 14 · (1.3 / 14) ^ e^(−seconds / 336)
+```
+
+- At the start, the limit is 1.3 rings each second. A piece moves from the hub to the wall in approximately 8 seconds.
+- After 180 seconds, the limit is 3.48 rings each second.
+- In the game, the speed is the lower of the limit and the main curve.
+- After 180 seconds, the limit stops. In the next 30 seconds, the speed increases smoothly to the main curve. Thus, the speed does not jump.
+
+The clock counts only the time of play. A pause does not use the warm-up time. This example is for a player who removes a ring each 20 seconds:
+
+| Time of play | 0 s | 60 s | 120 s | 180 s | 195 s | 210 s | 300 s |
+|---|---|---|---|---|---|---|---|
+| Rings removed | 0 | 3 | 6 | 9 | 9 | 10 | 15 |
+| Speed without the warm-up | 1.85 | 2.61 | 3.48 | 4.42 | 4.42 | 4.74 | 6.34 |
+| Speed with the warm-up | 1.30 | 1.92 | 2.65 | 3.48 | 4.06 | 4.74 | 6.34 |
+
+The values are in `Tuning.WarmUpSpeed`, `Tuning.WarmUpEnd`, `Tuning.WarmUpEndSpeed` and `Tuning.WarmUpRelease`.
+
 **Levels** change after each 4 rings. The level has no effect on the speed, because the curve sets the speed. The level multiplies the ring bonus. Each piece gives 10 points. A clear of 1, 2, 3 or 4 rings at the same time gives 100, 300, 500 or 800 points. The level multiplies these points.
 
 ## Music and sound
